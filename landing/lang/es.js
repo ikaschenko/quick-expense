@@ -7,7 +7,7 @@ window.__i18n.es = {
 
   "hero.title": "Tus gastos. Tu Hoja de Google.",
   "hero.subtitle": "Quick Expense convierte tu Hoja de Google en un registro de gastos r\u00e1pido. Inicia sesi\u00f3n con Google y usa o crea tu propia hoja: sin app, cuenta ni registro adicionales.",
-  "hero.cta": "Continuar con Google - Es Gratis",
+  "hero.cta": "Continuar con Google",
   "hero.note": "Usa tu cuenta de Google \u2022 Hojas de c\u00e1lculo incluidas \u2022 Sin instalar nada",
   "hero.alt1": "Panel de inicio de Quick Expense con res\u00famenes de gastos y gr\u00e1ficos",
   "hero.alt2": "Detalle mensual de gastos y desglose por categor\u00eda en Quick Expense",

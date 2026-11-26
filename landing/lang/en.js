@@ -7,7 +7,7 @@ window.__i18n.en = {
 
   "hero.title": "Your expenses. Your Google Sheet.",
   "hero.subtitle": "Quick Expense turns your Google Sheet into a fast expense tracker. Sign in with Google and use or create your own sheet — no extra app, account, or registration.",
-  "hero.cta": "Continue with Google - It's Free",
+  "hero.cta": "Go to the App",
   "hero.note": "Use your existing Google account \u2022 Sheets included \u2022 No app to install",
   "hero.alt1": "Quick Expense home dashboard with expense summaries and charts",
   "hero.alt2": "Quick Expense monthly spending details and category breakdown",
