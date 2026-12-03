@@ -180,26 +180,28 @@ export function HistoryPage(): JSX.Element {
   // "Empty" is judged on the fully loaded dataset, never on a partial/recent load.
   const isSheetEmpty = datasetIsComplete && !dataset.isLoadingHistory && totalRecords === 0;
 
-  // Per-day totals: shown only in the default unfiltered view, and only for date groups
-  // whose visible record count matches the full in-memory dataset's count for that date
-  // (i.e. not yet truncated by pagination).
+  // Per-day totals for the displayed list (all records, or search matches when filtered), and only
+  // for date groups whose displayed record count matches the full count for that date
+  // (i.e. not truncated by pagination or the search results cap).
   const dayTotals = useMemo((): Map<string, DayTotal> | null => {
-    if (isFiltered || !dataset.snapshot) return null;
+    const shown = isFiltered ? outcome?.visibleMatches : visibleRecords;
+    const all = isFiltered ? outcome?.allMatches : dataset.snapshot?.records;
+    if (!shown || !all) return null;
 
     const fullCounts = new Map<string, number>();
-    for (const r of dataset.snapshot.records) {
+    for (const r of all) {
       const date = r.Date || "Unknown";
       fullCounts.set(date, (fullCounts.get(date) ?? 0) + 1);
     }
 
     const totals = new Map<string, DayTotal>();
-    for (const group of groupByDate(visibleRecords)) {
+    for (const group of groupByDate(shown)) {
       if (group.records.length === (fullCounts.get(group.date) ?? 0)) {
         totals.set(group.date, computeDayTotal(group.records));
       }
     }
     return totals;
-  }, [isFiltered, dataset.snapshot, visibleRecords]);
+  }, [isFiltered, outcome, dataset.snapshot?.records, visibleRecords]);
 
   const canShowEarlier = !isFiltered && (pageSize < totalRecords || dataset.isLoadingHistory);
   const showEarlierLoading = !isFiltered && pageSize >= totalRecords && dataset.isLoadingHistory;
@@ -651,6 +653,7 @@ export function HistoryPage(): JSX.Element {
                   highlightedRowNumber={effectiveHighlightedRowNumber}
                   savedRowNumber={savedRowNumber}
                   isViewOnly={isViewOnly}
+                  dayTotals={dayTotals ?? undefined}
                 />
               </>
             ) : dataset.isLoadingHistory ? (

@@ -310,19 +310,52 @@ describe("HistoryPage — per-day totals", () => {
   });
 
   it.each([
-    ["categories", { ...emptyFilters, categories: ["Misc"] }],
-    ["comment", { ...emptyFilters, comment: "coffee" }],
-    ["amountFrom", { ...emptyFilters, amountFrom: "10" }],
-    ["amountTo", { ...emptyFilters, amountTo: "100" }],
-    ["customFields", { ...emptyFilters, customFields: { SpentFor: "trip" } }],
-  ])("suppresses per-day totals when the %s filter is active", (_label, searchFilters) => {
-    const records = [makeRecord(1, "2026-06-09", "45"), makeRecord(2, "2026-06-09", "5")];
+    ["categories", { ...emptyFilters, categories: ["Misc"] }, "$45.00"],
+    ["comment", { ...emptyFilters, comment: "coffee" }, "$45.00"],
+    ["amountFrom", { ...emptyFilters, amountFrom: "10" }, "$5,045.00"], // excludes only the $5 record
+    ["amountTo", { ...emptyFilters, amountTo: "100" }, "$50.00"], // excludes only the $5000 record
+    ["customFields", { ...emptyFilters, customFields: { SpentFor: "trip" } }, "$45.00"],
+  ])("shows per-day totals of matching records only when the %s filter is active", (_label, searchFilters, expectedTotal) => {
+    const matching = {
+      ...makeRecord(1, "2026-06-09", "45"),
+      Comment: "coffee",
+      Category: "Misc",
+      customFields: { SpentFor: "trip" },
+    };
+    const other = { ...makeRecord(2, "2026-06-09", "5000"), Category: "Other", Comment: "rent", customFields: {} };
+    const small = { ...makeRecord(3, "2026-06-09", "5"), Category: "Other", Comment: "rent", customFields: {} };
     mockDataset({
-      snapshot: { records, distinctValues: { Category: [], spentBy: [], spentFor: [], customFields: {} }, loadedAt: 0, payloadBytes: 0, loadPhase: "full" },
+      snapshot: { records: [other, small, matching], distinctValues: { Category: [], spentBy: [], spentFor: [], customFields: {} }, loadedAt: 0, payloadBytes: 0, loadPhase: "full" },
       searchFilters: { ...searchFilters, dateFrom: "", dateTo: "" },
     });
     const { container } = renderHistory();
+    expect(findDateGroupBadge(container, "2026-06-09")?.textContent).toBe(expectedTotal);
+  });
+
+  it("shows no per-day totals when the filter has no matches", () => {
+    mockDataset({
+      snapshot: { records: [makeRecord(1, "2026-06-09", "45")], distinctValues: { Category: [], spentBy: [], spentFor: [], customFields: {} }, loadedAt: 0, payloadBytes: 0, loadPhase: "full" },
+      searchFilters: { ...emptyFilters, comment: "nomatch", dateFrom: "", dateTo: "" },
+    });
+    const { container } = renderHistory();
     expect(container.querySelector(".expense-date-badge")).toBeNull();
+  });
+
+  it("suppresses the total for a day cut by the search results cap", () => {
+    const records: ExpenseRecord[] = [
+      makeRecord(1, "2026-01-01", "10"), // cut by the cap
+      makeRecord(2, "2026-01-01", "10"), // included, day only partially shown
+    ];
+    for (let i = 3; i <= 101; i++) {
+      records.push(makeRecord(i, "2026-06-09", "1"));
+    }
+    mockDataset({
+      snapshot: { records, distinctValues: { Category: [], spentBy: [], spentFor: [], customFields: {} }, loadedAt: 0, payloadBytes: 0, loadPhase: "full" },
+      searchFilters: { ...emptyFilters, categories: ["Misc"], dateFrom: "", dateTo: "" },
+    });
+    const { container } = renderHistory();
+    expect(findDateGroupBadge(container, "2026-01-01")).toBeNull();
+    expect(findDateGroupBadge(container, "2026-06-09")).not.toBeNull();
   });
 
   it("suppresses the total for a boundary day truncated by pagination, then shows it once 'Show earlier' loads the remainder", async () => {
