@@ -1,8 +1,8 @@
 ---
+name: add-api-endpoint
 description: "Scaffold a new API endpoint end-to-end: backend route, frontend service call, types, and tests."
-mode: agent
+disable-model-invocation: true
 ---
-
 ## Parameters
 
 - **ENDPOINT_PATH**: `{{ENDPOINT_PATH}}` — e.g. `/api/expenses/summary`

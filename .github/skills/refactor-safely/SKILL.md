@@ -1,8 +1,8 @@
 ---
+name: refactor-safely
 description: "Refactor code safely: snapshot test results before changes, apply refactoring, re-run tests, and verify no regressions."
-mode: agent
+disable-model-invocation: true
 ---
-
 ## Parameters
 
 - **REFACTORING_GOAL**: `{{REFACTORING_GOAL}}` — what to refactor and why (e.g. "extract date formatting logic from AddExpensePage into app-web/utils/date.ts")

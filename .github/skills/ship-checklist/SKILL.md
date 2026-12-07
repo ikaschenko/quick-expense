@@ -1,8 +1,8 @@
 ---
+name: ship-checklist
 description: "Pre-release quality gate: run before pushing a finished feature to production. Verifies tests, build, security, coverage, and documentation."
-mode: agent
+disable-model-invocation: true
 ---
-
 ## Task
 
 Run a pre-ship quality check on the Quick Expense codebase. Work through each gate in order. Do not skip a gate. If a gate fails, fix the issue before proceeding to the next one.
