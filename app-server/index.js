@@ -20,7 +20,7 @@ import {
   refreshAccessToken,
 } from "./google-client.js";
 import { validateMappingRequestBody, validateUsdMandatory, validateRequiredFields, isNonHideableField } from "./validation.js";
-import { resolveFxRates } from "./fx-rates.js";
+import { normalizeFxDate, resolveFxRates } from "./fx-rates.js";
 import {
   createSpreadsheet,
   appendExpenseRow,
@@ -985,7 +985,7 @@ app.get("/api/fx/rates", requireAuthenticatedUser, async (req, res) => {
   }
 
   const dateParam = String(req.query.date ?? "").trim();
-  if (dateParam && !/^\d{4}-\d{2}-\d{2}$/.test(dateParam)) {
+  if (dateParam && !normalizeFxDate(dateParam)) {
     res.status(400).json({ message: "date query parameter must be YYYY-MM-DD." });
     return;
   }

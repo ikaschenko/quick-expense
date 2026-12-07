@@ -11,6 +11,20 @@ function buildFxUrls(date) {
   ];
 }
 
+/**
+ * Rebuilds a canonical YYYY-MM-DD string from numeric parts, or returns null for anything that is
+ * not a real calendar date. The date ends up in the request hostname/path, so it is never used raw.
+ */
+export function normalizeFxDate(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value));
+  if (!match) return null;
+  const [year, month, day] = match.slice(1).map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  const isRealDate =
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+  return isRealDate ? date.toISOString().slice(0, 10) : null;
+}
+
 function shiftDate(dateStr, days) {
   const date = new Date(`${dateStr}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + days);
@@ -41,7 +55,9 @@ async function fetchJson(url) {
 
 /** Tries jsDelivr then the Cloudflare fallback host for a single date. Returns parsed JSON or null. */
 export async function fetchFxDataForDate(date) {
-  for (const url of buildFxUrls(date)) {
+  const safeDate = date === "latest" ? "latest" : normalizeFxDate(date);
+  if (!safeDate) return null;
+  for (const url of buildFxUrls(safeDate)) {
     const data = await fetchJson(url);
     if (data) return data;
   }
@@ -56,6 +72,7 @@ export async function fetchFxDataForDate(date) {
  */
 export async function resolveFxRates({ currencies, date, maxLookbackDays = MAX_LOOKBACK_DAYS }) {
   const isDated = Boolean(date);
+  if (isDated && !normalizeFxDate(date)) return null;
   const attempts = isDated ? maxLookbackDays + 1 : 1;
   const requestedDate = date || "latest";
 
