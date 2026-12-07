@@ -14,26 +14,14 @@ description: "Use when analyzing feature requirements, finding gaps or inconsist
 
 ## Procedure
 
-1. **Load context.** Read `architecture.md` (especially §12 — Key Design Decisions & Constraints) and `docs/QuickExpense_business-requirements.md` to understand current scope.
-2. **Parse the requirement.** Extract:
-   - Which layer(s) are involved (React component, context provider, service, backend route, Google Sheets).
-   - Which data entities are affected (expenses, categories, spreadsheet config, user settings).
-   - What new API endpoints, types in `app-web/types/expense.ts`, or constants in `app-web/constants/` are implied.
-   - Which context provider(s) would need changes (Auth, Config, Dataset).
-3. **Gap analysis.** For each extracted element, check:
-   - Is the input source specified? (API endpoint, Google Sheets column, user input field)
-   - Is the output defined? (UI component, API response shape, side effect)
-   - Are error/edge cases covered? (network failure, missing data, auth expiry, empty spreadsheet)
-   - Are there implicit assumptions about Google Sheets structure or data shape?
-4. **Conflict check.** Verify the requirement doesn't violate `architecture.md` §12 constraints or the project conventions in `.github/copilot-instructions.md` and the instructions files — e.g. multi-sheet support, cross-boundary imports (`app-server/` ↔ `app-web/`), bypassing `app-web/services/http.ts`, changing the Auth → Config → Dataset nesting, duplicating existing `utils/`/`services/` logic, or adding an unapproved npm dependency.
-5. **Output.** Present findings as:
-   - **Gaps:** numbered list of missing/unclear items, each with a suggested resolution.
-   - **Conflicts:** items that contradict existing architecture, with references to specific modules or §12 constraints.
-   - **Assumptions:** implicit assumptions detected, needing human confirmation.
-   - **QUESTION:** prefix for each item requiring a decision.
+1. **Load context.** Read `architecture.md` §12 (constraints) plus only the sections the feature touches, and grep `docs/QuickExpense_business-requirements.md` headings to read only the related parts — not whole files.
+2. **Parse the requirement.** Extract the layers involved (component, context provider, service, backend route, Google Sheets), affected data entities, implied endpoints/types/constants, and which providers (Auth, Config, Dataset) change.
+3. **Gap analysis.** For each element: is the input source and output defined? Are error/edge cases covered (network failure, missing data, auth expiry, empty spreadsheet)? Any implicit assumptions about Sheets structure?
+4. **Conflict check.** Against `architecture.md` §12 and the project conventions: multi-sheet support, `app-server/` ↔ `app-web/` imports, bypassing `http.ts`, changing the Auth → Config → Dataset nesting, duplicating existing `utils/`/`services/` logic, unapproved dependencies.
+5. **Output.** **Gaps** (numbered, each with a suggested resolution), **Conflicts** (with module/§12 references), **Assumptions** needing confirmation. Prefix each item needing a decision with `QUESTION:`.
 
 ## Rules
 
-- Do NOT write or edit code. Output is analysis only.
-- Always ground findings in actual module names, type definitions, and architecture section references — no abstract reasoning.
-- If the requirement is clear and complete, say so briefly and move on.
+- Analysis only — no code edits.
+- Ground findings in actual module names, types, and architecture sections.
+- If the requirement is clear and complete, say so briefly.

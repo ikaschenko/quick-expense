@@ -8,34 +8,24 @@
 
 ## Project Overview
 
-Quick Expense is a React 18 + Vite SPA with an Express 4 backend for recording personal/family expenses via Google Sheets. Frontend is TypeScript (`app-web/`), backend is plain JS with ES modules (`app-server/`). See [architecture.md](../architecture.md) for the full system design, data model, and technology stack.
+React 18 + Vite SPA (TypeScript, `app-web/`) with an Express 4 backend (plain JS, ES modules, `app-server/`) for recording personal/family expenses via Google Sheets. See [architecture.md](../architecture.md) for design, data model and stack — read only the section you need (grep the `## ` headings), not the whole file. Commands, env setup and local DB: [README.md](../README.md), [database.md](../app-server/db/database.md).
 
 ## Workflow Defaults
 
-- Command reference lives in [README.md](../README.md). Common gates: `npm run build` after TypeScript changes and `npm test` after logic changes.
-- For ambiguous work, ask all blocking questions first. For clear work, make the smallest verifiable change and validate it.
-- Favor reuse, lower LOC, low cyclomatic complexity, and long-term readability. Ask before adding dependencies or making architectural trade-offs.
-- Split complex tasks into chunks with a validation step per chunk. See [PHILOSOPHY.md](PHILOSOPHY.md) for the full AI development philosophy.
-
-## Dev Environment
-
-- Copy `.env.example` → `.env` and fill in Google OAuth credentials — see [README.md](../README.md) for details.
-- PostgreSQL is required — see [database.md](../app-server/db/database.md) for local setup (native or Docker).
-- Vite dev server runs on `:5173` and proxies `/api` to the Express backend on `:3001`.
-- Node.js `22.12.0` (pinned in `.nvmrc`). Supported range: `^22.12.0`.
+- Gates: `npm run build` after TypeScript changes, `npm test` after logic changes.
+- Ambiguous work: ask all blocking questions first, with options and a recommendation. Clear work: make the smallest verifiable change and validate it.
+- Root cause, not symptom. Favor reuse, lower LOC, low cyclomatic complexity, long-term readability. Ask before adding dependencies or making architectural trade-offs.
+- Split complex tasks into chunks with a validation step per chunk.
+- Be terse: no preamble or recap, short bullets.
 
 ## Project-Specific Conventions
 
-- Frontend API calls go through `app-web/services/http.ts` — never raw `fetch` in components.
+Path-scoped rules live in [instructions/](instructions/) and attach automatically; the cross-cutting ones are:
+
 - State: three nested context providers (Auth → Config → Dataset). No Redux/Zustand without explicit approval.
 - Expense data lives in the user's Google Spreadsheet — backend never stores expense rows.
-- Types in `app-web/types/expense.ts`. Constants in `app-web/constants/`.
-- `app-web/utils/` must be side-effect-free and testable.
-- Backend routes in `app-server/index.js`. Protected routes use `requireAuthenticatedUser`, plus `requireOwner` (config mutations) or `requireEditAccess` (expense data mutations) as required — see [server.instructions.md](instructions/server.instructions.md) for the full guard matrix.
-- Setup-sharing CRUD (grant/list/update/revoke guest access) goes through `app-server/sharing.js` — never query `setup_shares` directly from routes.
-- Transactional email goes through `app-server/email.js`. Sends are **fire-and-forget** (`void send(...)`, never `await`ed by callers) and are silently skipped when `RESEND_API_KEY`/`EMAIL_FROM` are not configured.
 - Backend is **plain JS with ES modules** — no `.ts` files under `app-server/`.
-- Mutating endpoints require `X-Requested-With: fetch` header (CSRF).
-- Styling: plain CSS in `app-web/index.css` with design tokens (`--color-*`, `--space-*`, `--font-size-*`, `--radius-*`, `--shadow-*`). No CSS-in-JS or utility frameworks.
-- Deployment: Fly.io via Docker. CI in `.github/workflows/` — deploys on push to `main` (excluding `landing/`).
-
+- Setup-sharing CRUD goes through `app-server/sharing.js` — never query `setup_shares` directly from routes.
+- Transactional email goes through `app-server/email.js`. Sends are **fire-and-forget** (`void send(...)`, never `await`ed) and silently skipped when `RESEND_API_KEY`/`EMAIL_FROM` are not configured.
+- Mutating endpoints require `X-Requested-With: fetch` (CSRF) and the correct auth guard (see [server.instructions.md](instructions/server.instructions.md)).
+- Deployment: Fly.io via Docker; CI in `.github/workflows/` deploys on push to `main` (excluding `landing/`).

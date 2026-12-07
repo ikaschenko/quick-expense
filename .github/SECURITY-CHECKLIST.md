@@ -1,18 +1,10 @@
 # Quick Expense - Security Checklist
 
-Use this checklist for architecture, review, and pre-ship security passes.
+Security checks for architecture, review, and pre-ship passes. Project boundary rules (CSRF header, guards, `sharing.js`, no persisted expense rows) are in `copilot-instructions.md` and `server.instructions.md` — verify them, don't restate.
 
-## Application Boundaries
-
-- Access tokens and secrets stay server-side; never expose them to browser code, logs, or error responses.
-- Request only the minimum Google OAuth scopes required for the feature.
-- Expense rows live in the user's Google Spreadsheet; the backend must not persist expense row data.
-- Setup-sharing CRUD goes through `app-server/sharing.js`; routes must not query `setup_shares` directly.
-- Mutating API endpoints require `X-Requested-With: fetch` and the correct auth guard.
-
-## Review Checks
-
-- Auth/access control: protected routes use `requireAuthenticatedUser`, plus `requireOwner` or `requireEditAccess` as required.
+- Secrets/tokens: Google tokens and secrets stay server-side; never in browser code, logs, or error responses.
+- OAuth scopes: request only the minimum required for the feature.
+- Auth/access control: every protected route has the right guard chain (see `server.instructions.md`).
 - Input validation: reject malformed, missing, or unexpected data at API boundaries.
 - Injection: keep SQL parameterized and avoid dynamic query construction from user input.
 - Data leakage: logs and responses must not include tokens, secrets, raw PII, or unrelated users' setup details.
