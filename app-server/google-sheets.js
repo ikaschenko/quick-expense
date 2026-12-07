@@ -187,6 +187,21 @@ async function parseGoogleError(response) {
   return error;
 }
 
+const SHEETS_API_BASE = "https://sheets.googleapis.com/v4/spreadsheets";
+const DRIVE_API_BASE = "https://www.googleapis.com/drive/v3/files";
+
+/** Builds a Sheets API URL. The id is validated and encoded so it can only ever be a single path segment. */
+function sheetsUrl(spreadsheetId, suffix = "") {
+  assertValidSpreadsheetId(spreadsheetId);
+  return `${SHEETS_API_BASE}/${encodeURIComponent(spreadsheetId)}${suffix}`;
+}
+
+/** Builds a Drive API URL for a file id, with the same single-path-segment guarantee as sheetsUrl. */
+function driveUrl(fileId, suffix = "") {
+  assertValidSpreadsheetId(fileId);
+  return `${DRIVE_API_BASE}/${encodeURIComponent(fileId)}${suffix}`;
+}
+
 async function requestJson(accessToken, url, init) {
   const response = await fetch(url, init);
   if (!response.ok) {
@@ -207,35 +222,25 @@ async function requestNoContent(accessToken, url, init) {
 
 async function getMetadata(accessToken, spreadsheetId) {
   const fields = encodeURIComponent("sheets.properties(sheetId,title)");
-  return requestJson(
-    accessToken,
-    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}?fields=${fields}`,
-    {
-      headers: createHeaders(accessToken),
-    },
-  );
+  return requestJson(accessToken, sheetsUrl(spreadsheetId, `?fields=${fields}`), {
+    headers: createHeaders(accessToken),
+  });
 }
 
 async function addSheet(accessToken, spreadsheetId, title) {
-  await requestJson(
-    accessToken,
-    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}:batchUpdate`,
-    {
-      method: "POST",
-      headers: createHeaders(accessToken, true),
-      body: JSON.stringify({
-        requests: [{ addSheet: { properties: { title } } }],
-      }),
-    },
-  );
+  await requestJson(accessToken, sheetsUrl(spreadsheetId, ":batchUpdate"), {
+    method: "POST",
+    headers: createHeaders(accessToken, true),
+    body: JSON.stringify({
+      requests: [{ addSheet: { properties: { title } } }],
+    }),
+  });
 }
 
 async function getValues(accessToken, spreadsheetId, range) {
   const payload = await requestJson(
     accessToken,
-    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodeURIComponent(
-      range,
-    )}?majorDimension=ROWS`,
+    sheetsUrl(spreadsheetId, `/values/${encodeURIComponent(range)}?majorDimension=ROWS`),
     {
       headers: createHeaders(accessToken),
     },
@@ -260,7 +265,7 @@ async function getValuesBatch(accessToken, spreadsheetId, ranges) {
   const params = ranges.map((range) => `ranges=${encodeURIComponent(range)}`).join("&");
   const payload = await requestJson(
     accessToken,
-    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values:batchGet?${params}&majorDimension=ROWS`,
+    sheetsUrl(spreadsheetId, `/values:batchGet?${params}&majorDimension=ROWS`),
     {
       headers: createHeaders(accessToken),
     },
@@ -304,9 +309,7 @@ export async function getValuesChunked(accessToken, spreadsheetId, sheetName, co
 async function updateValues(accessToken, spreadsheetId, range, values) {
   await requestNoContent(
     accessToken,
-    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodeURIComponent(
-      range,
-    )}?valueInputOption=USER_ENTERED`,
+    sheetsUrl(spreadsheetId, `/values/${encodeURIComponent(range)}?valueInputOption=USER_ENTERED`),
     {
       method: "PUT",
       headers: createHeaders(accessToken, true),
@@ -322,7 +325,7 @@ async function updateValues(accessToken, spreadsheetId, range, values) {
 async function batchUpdateValues(accessToken, spreadsheetId, valueInputOption, data) {
   await requestNoContent(
     accessToken,
-    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values:batchUpdate`,
+    sheetsUrl(spreadsheetId, "/values:batchUpdate"),
     {
       method: "POST",
       headers: createHeaders(accessToken, true),
@@ -643,12 +646,12 @@ export async function createSpreadsheet(accessToken, title) {
   assertValidSpreadsheetId(spreadsheetId);
   const defaultSheetId = created.sheets?.[0]?.properties?.sheetId ?? 0;
   const spreadsheetUrl = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/edit`;
-  const batchUrl = `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}:batchUpdate`;
+  const batchUrl = sheetsUrl(spreadsheetId, ":batchUpdate");
 
   // Step 3: grant SA editor access to the new spreadsheet so copyTo can write into it
   let permission;
   try {
-    permission = await requestJson(accessToken, `https://www.googleapis.com/drive/v3/files/${spreadsheetId}/permissions`, {
+    permission = await requestJson(accessToken, driveUrl(spreadsheetId, "/permissions"), {
       method: "POST",
       headers: createHeaders(accessToken, true),
       body: JSON.stringify({ role: "writer", type: "user", emailAddress: SERVICE_ACCOUNT_EMAIL }),
@@ -712,7 +715,7 @@ export async function createSpreadsheet(accessToken, title) {
   } finally {
     // Step 7: remove SA editor permission (best-effort cleanup)
     await fetch(
-      `https://www.googleapis.com/drive/v3/files/${spreadsheetId}/permissions/${permissionId}`,
+      driveUrl(spreadsheetId, `/permissions/${encodeURIComponent(permissionId)}`),
       { method: "DELETE", headers: createHeaders(accessToken) },
     ).catch((revokeErr) => {
       const { message, stack } = serializeError(revokeErr);
@@ -736,11 +739,9 @@ export function parseSpreadsheetUrl(url) {
  */
 export async function getSpreadsheetFileMeta(accessToken, spreadsheetId) {
   assertValidSpreadsheetId(spreadsheetId);
-  const data = await requestJson(
-    accessToken,
-    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(spreadsheetId)}?fields=name`,
-    { headers: createHeaders(accessToken) },
-  );
+  const data = await requestJson(accessToken, driveUrl(spreadsheetId, "?fields=name"), {
+    headers: createHeaders(accessToken),
+  });
   return { fileName: data.name ?? null };
 }
 
@@ -754,11 +755,9 @@ export async function getSpreadsheetFileMeta(accessToken, spreadsheetId) {
 export async function getSpreadsheetModifiedTime(accessToken, spreadsheetId) {
   assertValidSpreadsheetId(spreadsheetId);
   try {
-    const data = await requestJson(
-      accessToken,
-      `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(spreadsheetId)}?fields=modifiedTime`,
-      { headers: createHeaders(accessToken) },
-    );
+    const data = await requestJson(accessToken, driveUrl(spreadsheetId, "?fields=modifiedTime"), {
+      headers: createHeaders(accessToken),
+    });
     return { modifiedTime: data.modifiedTime ?? null };
   } catch (err) {
     if (err.status === 404) return { modifiedTime: null };
@@ -1030,7 +1029,7 @@ export async function insertCurrencyColumnInSheet(accessToken, spreadsheetId, cu
     // Sheet has data rows — insert a new dimension
     await requestJson(
       accessToken,
-      `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}:batchUpdate`,
+      sheetsUrl(spreadsheetId, ":batchUpdate"),
       {
         method: "POST",
         headers: createHeaders(accessToken, true),
@@ -1072,7 +1071,7 @@ export async function insertCustomColumnInSheet(accessToken, spreadsheetId, colu
     const sheetId = expenseSheet.properties.sheetId;
     await requestJson(
       accessToken,
-      `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}:batchUpdate`,
+      sheetsUrl(spreadsheetId, ":batchUpdate"),
       {
         method: "POST",
         headers: createHeaders(accessToken, true),
@@ -1175,7 +1174,7 @@ export async function reorderCustomColumnsInSheet(accessToken, spreadsheetId, or
 
   await requestJson(
     accessToken,
-    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}:batchUpdate`,
+    sheetsUrl(spreadsheetId, ":batchUpdate"),
     {
       method: "POST",
       headers: createHeaders(accessToken, true),
@@ -1247,7 +1246,7 @@ export async function reorderCurrencyColumnsInSheet(accessToken, spreadsheetId, 
 
   await requestJson(
     accessToken,
-    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}:batchUpdate`,
+    sheetsUrl(spreadsheetId, ":batchUpdate"),
     {
       method: "POST",
       headers: createHeaders(accessToken, true),
@@ -1278,7 +1277,7 @@ export async function deleteColumnFromSheet(accessToken, spreadsheetId, colIndex
   const idx0 = colIndex1Based - 1;
   await requestJson(
     accessToken,
-    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}:batchUpdate`,
+    sheetsUrl(spreadsheetId, ":batchUpdate"),
     {
       method: "POST",
       headers: createHeaders(accessToken, true),
@@ -1323,7 +1322,7 @@ export async function deleteLastExpenseRow(accessToken, spreadsheetId, expectedD
   const rowIdx0 = actualDataRowCount;
   await requestNoContent(
     accessToken,
-    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}:batchUpdate`,
+    sheetsUrl(spreadsheetId, ":batchUpdate"),
     {
       method: "POST",
       headers: createHeaders(accessToken, true),
@@ -1431,9 +1430,10 @@ export async function appendExpenseRow(accessToken, spreadsheetId, values, mappi
 
   const appendResult = await requestJson(
     accessToken,
-    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${encodeURIComponent(
-      `${SHEET_NAME}!A:${endCol}`,
-    )}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`,
+    sheetsUrl(
+      spreadsheetId,
+      `/values/${encodeURIComponent(`${SHEET_NAME}!A:${endCol}`)}:append?valueInputOption=USER_ENTERED&insertDataOption=INSERT_ROWS`,
+    ),
     {
       method: "POST",
       headers: createHeaders(accessToken, true),
@@ -1562,7 +1562,7 @@ export async function addExpenseRow(accessToken, spreadsheetId, values, mapping 
   // Insert a blank row: 0-based startIndex = insertAfterSheetRow (rows after that shift down by 1).
   await requestNoContent(
     accessToken,
-    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}:batchUpdate`,
+    sheetsUrl(spreadsheetId, ":batchUpdate"),
     {
       method: "POST",
       headers: createHeaders(accessToken, true),
@@ -1612,7 +1612,7 @@ async function deleteSheetRowByIndex(accessToken, spreadsheetId, rowIdx0) {
   const sheetId = expenseSheet.properties.sheetId;
   await requestNoContent(
     accessToken,
-    `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}:batchUpdate`,
+    sheetsUrl(spreadsheetId, ":batchUpdate"),
     {
       method: "POST",
       headers: createHeaders(accessToken, true),
