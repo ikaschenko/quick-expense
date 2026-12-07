@@ -332,6 +332,20 @@ describe("HistoryPage — per-day totals", () => {
     expect(findDateGroupBadge(container, "2026-06-09")?.textContent).toBe(expectedTotal);
   });
 
+  it("shows the non-USD day total alongside USD when the day includes a refund", () => {
+    const records = [
+      { ...makeRecord(1, "2026-06-09", "10"), currencyAmounts: { PLN: "40" } },
+      { ...makeRecord(2, "2026-06-09", "-4"), currencyAmounts: { PLN: "-16" } },
+    ];
+    mockDataset({
+      snapshot: { records, distinctValues: { Category: [], spentBy: [], spentFor: [], customFields: {} }, loadedAt: 0, payloadBytes: 0, loadPhase: "full" },
+      searchFilters: { ...emptyFilters, dateFrom: "", dateTo: "" },
+    });
+    const { container } = renderHistory();
+    const badges = Array.from(container.querySelectorAll(".expense-date-badge")).map((b) => b.textContent);
+    expect(badges).toEqual(["PLN 24.00", "$6.00"]);
+  });
+
   it("shows no per-day totals when the filter has no matches", () => {
     mockDataset({
       snapshot: { records: [makeRecord(1, "2026-06-09", "45")], distinctValues: { Category: [], spentBy: [], spentFor: [], customFields: {} }, loadedAt: 0, payloadBytes: 0, loadPhase: "full" },

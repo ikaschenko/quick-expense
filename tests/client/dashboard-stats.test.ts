@@ -77,6 +77,16 @@ describe("getTodayStats", () => {
     expect(stats.dualCurrency).toEqual({ code: "PLN", amount: 60 });
   });
 
+  it("keeps dualCurrency when one same-currency record is a refund", () => {
+    const records = [
+      makeRecord(TODAY, "10", { currencyAmounts: { PLN: "40" } }),
+      makeRecord(TODAY, "-4", { currencyAmounts: { PLN: "-16" } }),
+    ];
+    const stats = getTodayStats(records, TODAY, iso);
+    expect(stats.usdTotal).toBeCloseTo(6);
+    expect(stats.dualCurrency).toEqual({ code: "PLN", amount: 24 });
+  });
+
   it("returns null dualCurrency when records use different non-USD codes", () => {
     const records = [
       makeRecord(TODAY, "10", { currencyAmounts: { PLN: "40" } }),

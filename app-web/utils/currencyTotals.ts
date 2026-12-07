@@ -54,29 +54,25 @@ export function parseAmount(value: string): number {
 
 /**
  * Dual-currency display: ALL given records share exactly one non-USD code AND
- * each has USD > 0 (or nonzero signed USD when allowRefunds is enabled).
+ * has a finite, nonzero signed USD (negative amounts are refunds).
  */
-export function computeDualCurrency(
-  records: ExpenseRecord[],
-  { allowRefunds = false }: { allowRefunds?: boolean } = {},
-): DualCurrency | null {
+export function computeDualCurrency(records: ExpenseRecord[]): DualCurrency | null {
   if (records.length === 0) return null;
 
   let commonCode: string | null = null;
   let totalNonUsd = 0;
 
   for (const r of records) {
-    const usd = allowRefunds ? parseRawNumberValue(r.USD, true) : parseUsd(r);
-    if (allowRefunds ? !Number.isFinite(usd) || usd === 0 : !(usd > 0)) return null;
+    const usd = parseRawNumberValue(r.USD, true);
+    if (!Number.isFinite(usd) || usd === 0) return null;
 
-    if (allowRefunds && Object.values(r.currencyAmounts).some((value) =>
+    if (Object.values(r.currencyAmounts).some((value) =>
       !Number.isFinite(parseRawNumberValue(value, true)),
     )) return null;
 
-    const nonUsdEntries = Object.entries(r.currencyAmounts).filter(([, v]) => {
-      const n = allowRefunds ? parseRawNumberValue(v, true) : parseAmount(v);
-      return !Number.isNaN(n) && n !== 0;
-    });
+    const nonUsdEntries = Object.entries(r.currencyAmounts).filter(
+      ([, v]) => parseRawNumberValue(v, true) !== 0,
+    );
 
     if (nonUsdEntries.length !== 1) return null;
 
@@ -84,8 +80,8 @@ export function computeDualCurrency(
     if (commonCode === null) commonCode = code;
     else if (commonCode !== code) return null;
 
-    totalNonUsd += allowRefunds ? parseRawNumberValue(value, true) : parseAmount(value);
-    if (allowRefunds && !Number.isFinite(totalNonUsd)) return null;
+    totalNonUsd += parseRawNumberValue(value, true);
+    if (!Number.isFinite(totalNonUsd)) return null;
   }
 
   return commonCode ? { code: commonCode, amount: totalNonUsd } : null;

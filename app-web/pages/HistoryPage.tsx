@@ -171,7 +171,7 @@ export function HistoryPage(): JSX.Element {
     [outcome],
   );
   const filteredDualCurrency = useMemo(
-    () => outcome ? computeDualCurrency(outcome.allMatches, { allowRefunds: true }) : null,
+    () => outcome ? computeDualCurrency(outcome.allMatches) : null,
     [outcome],
   );
 
