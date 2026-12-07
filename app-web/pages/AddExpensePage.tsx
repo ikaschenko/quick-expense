@@ -1032,6 +1032,7 @@ export function AddExpensePage(): JSX.Element {
               onChange={(value) => updateCustomField(col, value)}
               allSuggestions={suggestionLists.customFields?.[col] ?? []}
               minChars={1}
+              clearable
               showChevron
               defaultSettings={isEditMode ? undefined : { field: col, savedValue: defaults && Object.hasOwn(defaults.values, col) ? defaults.values[col] : undefined, canEdit: !isViewOnly, disabled: !defaults || isDefaultsLoading || isDefaultsSaving || defaultsConflict, save: saveDefault }}
             />

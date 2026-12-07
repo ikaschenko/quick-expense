@@ -934,6 +934,15 @@ describe("AddExpensePage — shared field defaults", () => {
     expect(context.loadDefaults).toHaveBeenCalled();
   });
 
+  it("clears a custom field with the Clear button and hides it when empty", async () => {
+    await renderAddPage();
+    const field = screen.getByLabelText("Theme") as HTMLInputElement;
+    const wrapper = field.closest(".autosuggest-wrapper") as HTMLElement;
+    fireEvent.click(within(wrapper).getByRole("button", { name: "Clear" }));
+    expect(field.value).toBe("");
+    expect(within(wrapper).queryByRole("button", { name: "Clear" })).toBeNull();
+  });
+
   it("includes hidden defaults when saving an expense", async () => {
     context.config = { ...context.config!, hiddenColumns: ["Spent For", "Theme"] };
     await renderAddPage();
