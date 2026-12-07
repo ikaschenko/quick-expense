@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect, type JSX } from "react";
 import { DatasetProvider, useDataset } from "../../app-web/contexts/DatasetContext";
@@ -205,5 +205,70 @@ describe("DatasetProvider — spreadsheet switch", () => {
     await waitFor(() => expect(screen.getByTestId("status").textContent).toBe("ready"));
     expect(screen.getByTestId("records").textContent).toBe("1");
     expect(vi.mocked(googleSheetsService.loadExpenses)).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("DatasetProvider — stale search filter expiry", () => {
+  const start = new Date("2026-06-01T10:00:00Z").getTime();
+  const minutes = (n: number): number => n * 60_000;
+
+  function FilterProbe(): JSX.Element {
+    const { searchFilters, setSearchFilters, markSearchFiltersIdle, clearStaleSearchFilters } = useDataset();
+    return (
+      <div>
+        <span data-testid="comment">{searchFilters.comment}</span>
+        <button onClick={() => setSearchFilters({ ...searchFilters, comment: "tea" })}>set</button>
+        <button onClick={markSearchFiltersIdle}>idle</button>
+        <button onClick={() => { void clearStaleSearchFilters(); }}>expire</button>
+      </div>
+    );
+  }
+
+  function setup() {
+    mockConfig(makeConfig("sheet-a"));
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(start);
+    render(
+      <DatasetProvider>
+        <FilterProbe />
+      </DatasetProvider>,
+    );
+    fireEvent.click(screen.getByText("set"));
+  }
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("should clear active filters untouched for more than an hour", () => {
+    setup();
+    vi.setSystemTime(start + minutes(61));
+    fireEvent.click(screen.getByText("expire"));
+    expect(screen.getByTestId("comment").textContent).toBe("");
+  });
+
+  it("should keep active filters within the hour", () => {
+    setup();
+    vi.setSystemTime(start + minutes(59));
+    fireEvent.click(screen.getByText("expire"));
+    expect(screen.getByTestId("comment").textContent).toBe("tea");
+  });
+
+  it("should restart the timer when the user leaves History", () => {
+    setup();
+    vi.setSystemTime(start + minutes(50));
+    fireEvent.click(screen.getByText("idle"));
+    vi.setSystemTime(start + minutes(100));
+    fireEvent.click(screen.getByText("expire"));
+    expect(screen.getByTestId("comment").textContent).toBe("tea");
+  });
+
+  it("should restart the timer on every filter edit", () => {
+    setup();
+    vi.setSystemTime(start + minutes(50));
+    fireEvent.click(screen.getByText("set"));
+    vi.setSystemTime(start + minutes(100));
+    fireEvent.click(screen.getByText("expire"));
+    expect(screen.getByTestId("comment").textContent).toBe("tea");
   });
 });

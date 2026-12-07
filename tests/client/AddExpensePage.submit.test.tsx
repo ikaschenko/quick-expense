@@ -68,6 +68,8 @@ vi.mock("../../app-web/contexts/DatasetContext", () => ({
     distinctValues: { Category: [], spentBy: [], spentFor: [], customFields: {} },
     searchFilters: { comment: "", categories: [], dateFrom: "", dateTo: "" },
     setSearchFilters: vi.fn(),
+    markSearchFiltersIdle: vi.fn(),
+    clearStaleSearchFilters: vi.fn(),
   })),
 }));
 
@@ -429,6 +431,8 @@ describe("AddExpensePage — history date pre-fill", () => {
       distinctValues: { Category: [], spentBy: [], spentFor: [], customFields: {} },
       searchFilters: { comment: "", categories: [], dateFrom: "", dateTo: "", amountFrom: "", amountTo: "", spentBy: "", spentByExact: false, spentFor: "", spentForExact: false, customFields: {}, customFieldsExact: {} },
       setSearchFilters: vi.fn(),
+      markSearchFiltersIdle: vi.fn(),
+      clearStaleSearchFilters: vi.fn(),
       invalidateDataset: vi.fn(),
       clearError: vi.fn(),
     });
@@ -533,6 +537,8 @@ describe("AddExpensePage — edit mode FX rate derivation", () => {
       distinctValues: { Category: [], spentBy: [], spentFor: [], customFields: {} },
       searchFilters: { comment: "", categories: [], dateFrom: "", dateTo: "", amountFrom: "", amountTo: "", spentBy: "", spentByExact: false, spentFor: "", spentForExact: false, customFields: {}, customFieldsExact: {} },
       setSearchFilters: vi.fn(),
+      markSearchFiltersIdle: vi.fn(),
+      clearStaleSearchFilters: vi.fn(),
       invalidateDataset: vi.fn(),
       clearError: vi.fn(),
     });
@@ -695,6 +701,8 @@ describe("AddExpensePage — repeat mode FX rates", () => {
       distinctValues: { Category: [], spentBy: [], spentFor: [], customFields: {} },
       searchFilters: { comment: "", categories: [], dateFrom: "", dateTo: "", amountFrom: "", amountTo: "", spentBy: "", spentByExact: false, spentFor: "", spentForExact: false, customFields: {}, customFieldsExact: {} },
       setSearchFilters: vi.fn(),
+      markSearchFiltersIdle: vi.fn(),
+      clearStaleSearchFilters: vi.fn(),
       invalidateDataset: vi.fn(),
       clearError: vi.fn(),
     });
@@ -1060,6 +1068,8 @@ describe("AddExpensePage — currency selection and conversion card (onboarding 
       distinctValues: { Category: [], spentBy: [], spentFor: [], customFields: {} },
       searchFilters: { comment: "", categories: [], dateFrom: "", dateTo: "", amountFrom: "", amountTo: "", spentBy: "", spentByExact: false, spentFor: "", spentForExact: false, customFields: {}, customFieldsExact: {} },
       setSearchFilters: vi.fn(),
+      markSearchFiltersIdle: vi.fn(),
+      clearStaleSearchFilters: vi.fn(),
       invalidateDataset: vi.fn(),
       clearError: vi.fn(),
     });

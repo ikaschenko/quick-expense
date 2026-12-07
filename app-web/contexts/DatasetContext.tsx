@@ -12,6 +12,8 @@ import {
 import { googleSheetsService } from "../services/googleSheets";
 import { RetryBackoff } from "../services/retryBackoff";
 import { DatasetSnapshot, DistinctValues, ExpenseRecord, SearchFilters } from "../types/expense";
+import { SEARCH_FILTER_TTL_MS } from "../constants/expenses";
+import { emptySearchFilters, isAnyFilterActive, isFilterStale } from "../utils/searchFilters";
 import { buildDistinctValues, mergeCategories } from "../utils/spreadsheet";
 import { useAuth } from "./AuthContext";
 import { useConfig } from "./ConfigContext";
@@ -25,6 +27,10 @@ interface DatasetContextValue {
   isLoadingHistory: boolean;
   searchFilters: SearchFilters;
   setSearchFilters: (filters: SearchFilters) => void;
+  /** Restarts the filter inactivity timer (call when the user leaves History or hides the app). */
+  markSearchFiltersIdle: () => void;
+  /** Resets filters if active and untouched for over an hour. Returns true when it cleared them. */
+  clearStaleSearchFilters: () => boolean;
   loadDataset: (force?: boolean) => Promise<DatasetSnapshot>;
   reloadDataset: () => Promise<DatasetSnapshot>;
   invalidateDataset: () => void;
@@ -52,20 +58,27 @@ export function DatasetProvider({ children }: PropsWithChildren): JSX.Element {
   const [error, setError] = useState<string | null>(null);
   const [isInvalidated, setIsInvalidated] = useState(false);
   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
-  const [searchFilters, setSearchFilters] = useState<SearchFilters>({
-    comment: "",
-    categories: [],
-    dateFrom: "",
-    dateTo: "",
-    amountFrom: "",
-    amountTo: "",
-    spentBy: "",
-    spentByExact: false,
-    spentFor: "",
-    spentForExact: false,
-    customFields: {},
-    customFieldsExact: {},
-  });
+  const [searchFilters, setSearchFiltersState] = useState<SearchFilters>(emptySearchFilters);
+  const searchFiltersRef = useRef(searchFilters);
+  searchFiltersRef.current = searchFilters;
+  const filtersTouchedAtRef = useRef(Date.now());
+
+  const setSearchFilters = useCallback((filters: SearchFilters): void => {
+    filtersTouchedAtRef.current = Date.now();
+    setSearchFiltersState(filters);
+  }, []);
+
+  const markSearchFiltersIdle = useCallback((): void => {
+    filtersTouchedAtRef.current = Date.now();
+  }, []);
+
+  const clearStaleSearchFilters = useCallback((): boolean => {
+    if (!isAnyFilterActive(searchFiltersRef.current)) return false;
+    if (!isFilterStale(filtersTouchedAtRef.current, Date.now(), SEARCH_FILTER_TTL_MS)) return false;
+    searchFiltersRef.current = emptySearchFilters;
+    setSearchFiltersState(emptySearchFilters);
+    return true;
+  }, []);
   const retryBackoffRef = useRef(new RetryBackoff());
 
   // Refs that shadow state — allow loadDataset to read latest values without
@@ -283,6 +296,8 @@ export function DatasetProvider({ children }: PropsWithChildren): JSX.Element {
       isLoadingHistory,
       searchFilters,
       setSearchFilters,
+      markSearchFiltersIdle,
+      clearStaleSearchFilters,
       loadDataset,
       reloadDataset,
       invalidateDataset,
@@ -292,7 +307,7 @@ export function DatasetProvider({ children }: PropsWithChildren): JSX.Element {
       clearError,
       distinctValues,
     }),
-    [clearError, distinctValues, error, isLoadingHistory, invalidateDataset, appendToDataset, updateInDataset, removeLastFromDataset, loadDataset, reloadDataset, searchFilters, snapshot, status],
+    [clearError, distinctValues, error, isLoadingHistory, invalidateDataset, appendToDataset, updateInDataset, removeLastFromDataset, loadDataset, reloadDataset, searchFilters, setSearchFilters, markSearchFiltersIdle, clearStaleSearchFilters, snapshot, status],
   );
 
   return <DatasetContext.Provider value={value}>{children}</DatasetContext.Provider>;

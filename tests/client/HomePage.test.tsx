@@ -98,6 +98,8 @@ function mockDataset(overrides: Partial<ReturnType<typeof useDataset>>) {
     isLoadingHistory: false,
     searchFilters: { comment: "", categories: [], dateFrom: "", dateTo: "", amountFrom: "", amountTo: "", spentBy: "", spentByExact: false, spentFor: "", spentForExact: false, customFields: {}, customFieldsExact: {} },
     setSearchFilters: vi.fn(),
+    markSearchFiltersIdle: vi.fn(),
+    clearStaleSearchFilters: vi.fn(),
     loadDataset: vi.fn(),
     reloadDataset: vi.fn(),
     invalidateDataset: vi.fn(),

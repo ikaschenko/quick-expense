@@ -1,5 +1,5 @@
 import { AppActivityTracker } from "../components/AppActivityTracker";
-import { useCallback, useEffect, useMemo, useState, type JSX } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type JSX } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { ChartLine, RefreshCw, Search as SearchIcon, SearchX, X, FilterX, ChevronDown, ChevronUp } from "lucide-react";
 import DatePicker from "react-datepicker";
@@ -22,35 +22,7 @@ import { getDisplayAmountFull, groupByDate } from "../utils/expenseTable";
 import { computeDayTotal, computeDualCurrency, DayTotal, parseUsd } from "../utils/currencyTotals";
 import { ExpenseRecord, SearchFilters } from "../types/expense";
 import { formatLocalDate, isValidIsoDate, getDateShortcutRanges } from "../utils/date";
-
-const emptyFilters: SearchFilters = {
-  comment: "",
-  categories: [],
-  dateFrom: "",
-  dateTo: "",
-  amountFrom: "",
-  amountTo: "",
-  spentBy: "",
-  spentByExact: false,
-  spentFor: "",
-  spentForExact: false,
-  customFields: {},
-  customFieldsExact: {},
-};
-
-function isAnyFilterActive(f: SearchFilters): boolean {
-  return (
-    f.comment !== "" ||
-    f.categories.length > 0 ||
-    f.dateFrom !== "" ||
-    f.dateTo !== "" ||
-    f.amountFrom !== "" ||
-    f.amountTo !== "" ||
-    f.spentBy !== "" ||
-    f.spentFor !== "" ||
-    Object.values(f.customFields).some((v) => v !== "")
-  );
-}
+import { emptySearchFilters as emptyFilters, isAnyFilterActive } from "../utils/searchFilters";
 
 function countPanelFilters(f: SearchFilters): number {
   let count = 0;
@@ -112,6 +84,27 @@ export function HistoryPage(): JSX.Element {
   const [confirmRecord, setConfirmRecord] = useState<ExpenseRecord | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  // Auto-clear filters left untouched for over an hour: on arrival (before paint) and when the
+  // app returns to the foreground. Leaving History or hiding the app restarts the inactivity timer.
+  const { clearStaleSearchFilters, markSearchFiltersIdle } = dataset;
+  useLayoutEffect(() => {
+    const clearIfStale = (): void => {
+      if (!clearStaleSearchFilters()) return;
+      setAppliedFilters(emptyFilters);
+      setFilterOpen(false);
+    };
+    const onVisibilityChange = (): void => {
+      if (document.visibilityState === "hidden") markSearchFiltersIdle();
+      else clearIfStale();
+    };
+    clearIfStale();
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      markSearchFiltersIdle();
+    };
+  }, [clearStaleSearchFilters, markSearchFiltersIdle]);
 
   // Clear saved highlight after 4 seconds
   useEffect(() => {

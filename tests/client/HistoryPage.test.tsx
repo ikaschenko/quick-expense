@@ -90,6 +90,8 @@ function mockDataset(overrides: Partial<ReturnType<typeof useDataset>>) {
     isLoadingHistory: false,
     searchFilters: { ...emptyFilters, dateFrom: "", dateTo: "" },
     setSearchFilters: vi.fn(),
+    markSearchFiltersIdle: vi.fn(),
+    clearStaleSearchFilters: vi.fn().mockReturnValue(false),
     loadDataset: vi.fn().mockResolvedValue(undefined),
     reloadDataset: vi.fn().mockResolvedValue(undefined),
     invalidateDataset: vi.fn(),
@@ -716,6 +718,63 @@ describe("HistoryPage — hidden columns in Filters panel", () => {
     expect(screen.queryByRole("combobox", { name: /filter by spent for/i })).toBeNull();
     expect(screen.queryByRole("combobox", { name: /filter by channel/i })).toBeNull();
     expect(screen.getByRole("combobox", { name: /filter by theme/i })).toBeTruthy();
+  });
+});
+
+describe("HistoryPage — stale filter auto-clear", () => {
+  beforeEach(() => {
+    window.HTMLElement.prototype.scrollIntoView = vi.fn();
+  });
+
+  function setVisibility(state: "hidden" | "visible") {
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: state });
+    document.dispatchEvent(new Event("visibilitychange"));
+  }
+
+  afterEach(() => {
+    setVisibility("visible");
+  });
+
+  it("collapses the filter panel on arrival when the stale filters were cleared", () => {
+    mockDataset({
+      searchFilters: { ...emptyFilters, categories: ["Misc"], dateFrom: "", dateTo: "" },
+      clearStaleSearchFilters: vi.fn().mockReturnValue(true),
+    });
+    renderHistory();
+    expect(screen.queryByText("Date range")).toBeNull();
+    expect(screen.getByRole("button", { name: /^filter/i }).getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("keeps the filter panel open on arrival when filters are still fresh", () => {
+    mockDataset({ searchFilters: { ...emptyFilters, categories: ["Misc"], dateFrom: "", dateTo: "" } });
+    renderHistory();
+    expect(screen.getByRole("button", { name: /^filter/i }).getAttribute("aria-expanded")).toBe("true");
+  });
+
+  it("restarts the inactivity timer when the app is hidden and re-checks when it is shown", () => {
+    const markSearchFiltersIdle = vi.fn();
+    const clearStaleSearchFilters = vi.fn().mockReturnValue(false);
+    mockDataset({ markSearchFiltersIdle, clearStaleSearchFilters });
+    renderHistory();
+    markSearchFiltersIdle.mockClear();
+    clearStaleSearchFilters.mockClear();
+
+    setVisibility("hidden");
+    expect(markSearchFiltersIdle).toHaveBeenCalledTimes(1);
+    expect(clearStaleSearchFilters).not.toHaveBeenCalled();
+
+    setVisibility("visible");
+    expect(clearStaleSearchFilters).toHaveBeenCalledTimes(1);
+  });
+
+  it("restarts the inactivity timer when the user leaves History", () => {
+    const markSearchFiltersIdle = vi.fn();
+    mockDataset({ markSearchFiltersIdle });
+    const { unmount } = renderHistory();
+    markSearchFiltersIdle.mockClear();
+
+    unmount();
+    expect(markSearchFiltersIdle).toHaveBeenCalledTimes(1);
   });
 });
 

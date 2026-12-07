@@ -37,6 +37,8 @@ vi.mock("../../app-web/contexts/DatasetContext", () => ({
     distinctValues: {},
     searchFilters: { comment: "", categories: [], amountFrom: "", amountTo: "", spentBy: "", spentFor: "", customFields: {} },
     setSearchFilters: vi.fn(),
+    markSearchFiltersIdle: vi.fn(),
+    clearStaleSearchFilters: vi.fn(),
   }),
 }));
 
