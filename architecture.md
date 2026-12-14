@@ -114,7 +114,8 @@ quick-expense/
 │   ├── components/            ← reusable UI components
 │   │   ├── BudgetTrackerPanel.tsx ← History "Track budget" panel: verdict, Budget/Ends inputs (saved per user), burn-up chart
 │   │   ├── BudgetBurnUpChart.tsx ← ECharts cumulative actual + one/two-pace forecast band, USD axis, budget/today/end markers
-│   │   ├── ExpenseTable.tsx   <- expense card list; tap/click to expand full details inline; optional Repeat button pre-fills Add form
+│   │   ├── ExpenseTable.tsx   <- expense card list; tap/click to expand full details inline; optional Repeat button pre-fills Add form; optional `highlightTokens` marks search words
+│   │   ├── Highlight.tsx      ← renders text with search tokens wrapped in <mark class="search-highlight">
 │   │   ├── Layout.tsx         ← app shell: topbar + footer + page slot; Setup badge
 │   │   ├── LoadingBlock.tsx   ← spinner component
 │   │   ├── MonthDetailsPanel.tsx ← generic { records, toIso, startDate, endDate } drill-down panel: avg/day + category-vs-prior-month breakdown (reusable beyond Home MTD)
@@ -168,9 +169,10 @@ quick-expense/
 │       ├── dashboardStats.ts  ← TODAY / MTD / YTD aggregations, ISO normalizer, chart data
 │       ├── date.ts            ← local date formatting + sheet date-format detection
 │       ├── expenseTable.ts    ← expense card helpers: preview length, display amount, detail detection
+│       ├── highlight.ts       ← pure search-keyword highlighting: split text by tokens, comment preview window around first match
 │       ├── monthDetails.ts    ← average-per-day, prior-month range clamping, category breakdown/grouping for MonthDetailsPanel
 │       ├── onboardingTour.ts  ← pure Setup tour steps (copy, targets, endings) + missing-target filtering
-│       ├── search.ts          ← client-side expense filtering
+│       ├── search.ts          ← client-side expense filtering + `getSearchTextTokens` (words to highlight)
 │       ├── setupColumns.ts    ← sheet column classification + type/config-mode labels
 │       ├── setupStatus.ts     ← resolves Setup status banner state (loading/configured/needs-setup/invalid/load-error)
 │       ├── spreadsheet.ts     ← header validation, row mapping, distinct values

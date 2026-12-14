@@ -28,6 +28,9 @@
   --color-warning-light: #FFFBEB;
   --color-warning-text: #B45309;
 
+  /* Search keyword highlight */
+  --color-highlight-bg: #FEF08A;
+  --color-highlight-fg: #111827;
   /* Column type tags */
   --color-tag-mandatory-bg: #EEF2FF;
   --color-tag-mandatory-fg: #4F46E5;
@@ -1876,6 +1879,13 @@ button { cursor: pointer; }
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.search-highlight {
+  background: var(--color-highlight-bg);
+  color: var(--color-highlight-fg);
+  border-radius: 2px;
+  padding: 0;
 }
 
 .expense-card-expanded {

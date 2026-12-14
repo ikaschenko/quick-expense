@@ -37,6 +37,51 @@ describe("renderCardAmount — comma-formatted amounts", () => {
   });
 });
 
+describe("ExpenseTable — highlightTokens", () => {
+  const marks = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll("mark.search-highlight")).map((m) => m.textContent);
+
+  beforeEach(() => {
+    window.HTMLElement.prototype.scrollIntoView = vi.fn();
+  });
+
+  it("highlights matches in Category, Spent By and the comment on a collapsed card", () => {
+    const record = makeRecord({ Category: "Groceries", spentBy: "ivan@example.com", Comment: "Grocery run" });
+    const { container } = render(<ExpenseTable records={[record]} highlightTokens={["gro", "ivan"]} />);
+    expect(marks(container)).toEqual(["Gro", "ivan", "Gro"]);
+  });
+
+  it("does not highlight fields hidden by the collapsed state", () => {
+    const record = makeRecord({ spentFor: "Family", customFields: { Theme: "Family trip" } });
+    const { container } = render(
+      <ExpenseTable records={[record]} customColumns={["Theme"]} highlightTokens={["family"]} />,
+    );
+    expect(marks(container)).toEqual([]);
+  });
+
+  it("highlights Spent For, full comment and custom columns on an expanded card", async () => {
+    const user = userEvent.setup();
+    const record = makeRecord({ spentFor: "Family", Comment: "family dinner", customFields: { Theme: "Family trip" } });
+    const { container } = render(
+      <ExpenseTable records={[record]} customColumns={["Theme"]} onEditRequest={vi.fn()} highlightTokens={["family"]} />,
+    );
+    await user.click(container.querySelector(".expense-card")!);
+    expect(marks(container)).toEqual(["Family", "family", "Family"]);
+  });
+
+  it("shifts the collapsed comment preview so a late match is visible", () => {
+    const record = makeRecord({ Comment: `${"x".repeat(100)} needle tail` });
+    const { container } = render(<ExpenseTable records={[record]} highlightTokens={["needle"]} />);
+    expect(marks(container)).toEqual(["needle"]);
+    expect(container.querySelector(".expense-card-comment")?.textContent?.startsWith("...")).toBe(true);
+  });
+
+  it("renders plain text when no tokens are given", () => {
+    const { container } = render(<ExpenseTable records={[makeRecord()]} />);
+    expect(container.querySelector("mark")).toBeNull();
+  });
+});
+
 describe("ExpenseTable — isViewOnly", () => {
   const record = makeRecord({ rowNumber: 1 });
 

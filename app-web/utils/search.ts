@@ -29,15 +29,12 @@ function searchableTextFields(record: ExpenseRecord): string[] {
   return [record.Category, record.spentBy, record.spentFor, record.Comment, ...Object.values(record.customFields)];
 }
 
-export function filterExpenses(records: ExpenseRecord[], filters: SearchFilters): SearchOutcome {
-  const selectedCategoriesLower = new Set(filters.categories.map((c) => c.toLowerCase()));
-
-  const rawTokens = filters.comment.trim().split(/\s+/).filter((p) => p.length > 0);
-  const meaningfulChars = rawTokens.join("");
-
+/** Splits the quick-search query into lowercase text tokens and amount conditions (ignored when the query has < 2 meaningful chars). */
+function parseQuickSearch(query: string): { textTokens: string[]; amountConditions: AmountCondition[] } {
+  const rawTokens = query.trim().split(/\s+/).filter((p) => p.length > 0);
   const textTokens: string[] = [];
   const amountConditions: AmountCondition[] = [];
-  if (meaningfulChars.length >= 2) {
+  if (rawTokens.join("").length >= 2) {
     for (const token of rawTokens) {
       const condition = parseAmountToken(token);
       if (condition) {
@@ -47,6 +44,18 @@ export function filterExpenses(records: ExpenseRecord[], filters: SearchFilters)
       }
     }
   }
+  return { textTokens, amountConditions };
+}
+
+/** Text words of the quick-search query that filterExpenses matches on; used to highlight them in results. */
+export function getSearchTextTokens(query: string): string[] {
+  return parseQuickSearch(query).textTokens;
+}
+
+export function filterExpenses(records: ExpenseRecord[], filters: SearchFilters): SearchOutcome {
+  const selectedCategoriesLower = new Set(filters.categories.map((c) => c.toLowerCase()));
+
+  const { textTokens, amountConditions } = parseQuickSearch(filters.comment);
 
   const amountFromNum = filters.amountFrom !== "" ? Number.parseFloat(filters.amountFrom) : null;
   const amountToNum = filters.amountTo !== "" ? Number.parseFloat(filters.amountTo) : null;
