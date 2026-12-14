@@ -1,9 +1,11 @@
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { useState } from "react";
+import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { HistoryPage } from "../../app-web/pages/HistoryPage";
 import { FILTER_DEBOUNCE_MS } from "../../app-web/constants/expenses";
 import { useDataset } from "../../app-web/contexts/DatasetContext";
+import { trackEvent } from "../../app-web/services/analytics";
 import { ExpenseRecord } from "../../app-web/types/expense";
 
 const { mockUseAuth, mockNavigate, mockUseConfig } = vi.hoisted(() => ({
@@ -918,5 +920,83 @@ describe("HistoryPage — empty sheet prompt (onboarding Story E)", () => {
 
     expect(screen.getByText("No expenses match your search")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "No expenses yet" })).toBeNull();
+  });
+});
+
+describe("HistoryPage — search progress indicator", () => {
+  const snapshot = { records: [makeRecord(1, "2026-06-09", "10")], distinctValues: { Category: ["Misc"], spentBy: [], spentFor: [], customFields: {} }, loadedAt: 0, payloadBytes: 0, loadPhase: "full" as const };
+
+  // Stateful dataset mock so typing in the UI actually changes the live filters.
+  function mockStatefulDataset(initial: typeof emptyFilters & { dateFrom: string; dateTo: string }) {
+    mockDataset({ snapshot, distinctValues: snapshot.distinctValues });
+    const base = vi.mocked(useDataset)();
+    vi.mocked(useDataset).mockImplementation(() => {
+      const [searchFilters, setSearchFilters] = useState(initial);
+      return { ...base, searchFilters, setSearchFilters };
+    });
+  }
+
+  const pendingIcon = () => document.querySelector(".search-icon--pending");
+  const resultsPending = () => document.querySelector(".history-results--pending");
+  const searchInput = () => screen.getByLabelText("Search all fields");
+
+  beforeEach(() => {
+    window.HTMLElement.prototype.scrollIntoView = vi.fn();
+    vi.mocked(trackEvent).mockClear();
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("shows a spinner, an announcement and dimmed results until the debounce elapses", () => {
+    mockStatefulDataset({ ...emptyFilters, dateFrom: "", dateTo: "" });
+    renderHistory();
+    expect(pendingIcon()).toBeNull();
+
+    fireEvent.change(searchInput(), { target: { value: "tea" } });
+    expect(pendingIcon()).not.toBeNull();
+    expect(resultsPending()).not.toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("Updating results…");
+
+    act(() => { vi.advanceTimersByTime(FILTER_DEBOUNCE_MS); });
+    expect(pendingIcon()).toBeNull();
+    expect(resultsPending()).toBeNull();
+    expect(trackEvent).toHaveBeenCalledTimes(1);
+  });
+
+  it("applies clearing the search instantly, without a spinner or a duplicate analytics event", () => {
+    mockStatefulDataset({ ...emptyFilters, comment: "tea", dateFrom: "", dateTo: "" });
+    renderHistory();
+
+    fireEvent.click(screen.getByLabelText("Clear search"));
+    expect(pendingIcon()).toBeNull();
+    expect(resultsPending()).toBeNull();
+
+    act(() => { vi.advanceTimersByTime(FILTER_DEBOUNCE_MS); });
+    expect(trackEvent).not.toHaveBeenCalled();
+  });
+
+  it("applies emptying the text instantly but still tracks the remaining active filters once", () => {
+    mockStatefulDataset({ ...emptyFilters, comment: "tea", categories: ["Misc"], dateFrom: "", dateTo: "" });
+    renderHistory();
+
+    fireEvent.change(searchInput(), { target: { value: "" } });
+    expect(pendingIcon()).toBeNull();
+    act(() => { vi.advanceTimersByTime(FILTER_DEBOUNCE_MS); });
+    expect(trackEvent).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the spinner for filter panel changes too", () => {
+    mockStatefulDataset({ ...emptyFilters, dateFrom: "", dateTo: "" });
+    renderHistory();
+
+    fireEvent.click(screen.getByRole("button", { name: /^Filter/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Misc" }));
+    expect(pendingIcon()).not.toBeNull();
+
+    act(() => { vi.advanceTimersByTime(FILTER_DEBOUNCE_MS); });
+    expect(pendingIcon()).toBeNull();
   });
 });

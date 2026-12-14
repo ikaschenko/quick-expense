@@ -1,4 +1,26 @@
-import { emptySearchFilters, isAnyFilterActive, isFilterStale } from "../../app-web/utils/searchFilters";
+import { emptySearchFilters, isAnyFilterActive, isClearingChange, isFilterStale } from "../../app-web/utils/searchFilters";
+
+describe("isClearingChange", () => {
+  it.each([
+    ["comment", { comment: "tea" }],
+    ["dateFrom", { dateFrom: "2026-01-01" }],
+    ["amountTo", { amountTo: "5" }],
+    ["spentFor", { spentFor: "Ann" }],
+    ["categories", { categories: ["Misc"] }],
+    ["custom field", { customFields: { Notes: "x" } }],
+  ])("should be true when %s goes from a value to empty", (_label, patch) => {
+    expect(isClearingChange({ ...emptySearchFilters, ...patch }, emptySearchFilters)).toBe(true);
+  });
+
+  it.each([
+    ["typing into an empty field", emptySearchFilters, { ...emptySearchFilters, comment: "t" }],
+    ["editing a non-empty field", { ...emptySearchFilters, comment: "te" }, { ...emptySearchFilters, comment: "t" }],
+    ["removing one of several categories", { ...emptySearchFilters, categories: ["A", "B"] }, { ...emptySearchFilters, categories: ["A"] }],
+    ["nothing changing", emptySearchFilters, emptySearchFilters],
+  ])("should be false when %s", (_label, prev, next) => {
+    expect(isClearingChange(prev, next)).toBe(false);
+  });
+});
 
 describe("isFilterStale", () => {
   const ttl = 1000;

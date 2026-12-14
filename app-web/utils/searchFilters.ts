@@ -29,6 +29,16 @@ export function isAnyFilterActive(f: SearchFilters): boolean {
   );
 }
 
+/** True when any single filter field went from a value to empty — such changes are applied without debounce. */
+export function isClearingChange(prev: SearchFilters, next: SearchFilters): boolean {
+  const scalars = ["comment", "dateFrom", "dateTo", "amountFrom", "amountTo", "spentBy", "spentFor"] as const;
+  return (
+    scalars.some((key) => prev[key] !== "" && next[key] === "") ||
+    (prev.categories.length > 0 && next.categories.length === 0) ||
+    Object.entries(prev.customFields).some(([col, value]) => value !== "" && (next.customFields[col] ?? "") === "")
+  );
+}
+
 /** True once strictly more than `ttlMs` has passed since `touchedAt`. A clock moving backwards is never stale. */
 export function isFilterStale(touchedAt: number, now: number, ttlMs: number): boolean {
   return now - touchedAt > ttlMs;

@@ -36,7 +36,7 @@ export function buildExpenseHeaders(sheetCurrencies: string[], customColumns: st
 export const REQUIRED_QE_FIELDS = ["Date", "USD", "Category", "Spent By", "Spent For", "Comment"] as const;
 
 export const HISTORY_PAGE_SIZE = 50;
-export const FILTER_DEBOUNCE_MS = 2500;
+export const FILTER_DEBOUNCE_MS = 800;
 export const SEARCH_FILTER_TTL_MS = 60 * 60 * 1000;
 export const MAX_SEARCH_RESULTS = 100;
 export const MAX_DATASET_BYTES = 10 * 1024 * 1024;

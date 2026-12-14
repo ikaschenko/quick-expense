@@ -22,7 +22,7 @@ import { getDisplayAmountFull, groupByDate } from "../utils/expenseTable";
 import { computeDayTotal, computeDualCurrency, DayTotal, parseUsd } from "../utils/currencyTotals";
 import { ExpenseRecord, SearchFilters } from "../types/expense";
 import { formatLocalDate, isValidIsoDate, getDateShortcutRanges } from "../utils/date";
-import { emptySearchFilters as emptyFilters, isAnyFilterActive } from "../utils/searchFilters";
+import { emptySearchFilters as emptyFilters, isAnyFilterActive, isClearingChange } from "../utils/searchFilters";
 
 function countPanelFilters(f: SearchFilters): number {
   let count = 0;
@@ -124,16 +124,27 @@ export function HistoryPage(): JSX.Element {
     }
   }, [config, configError, isConfigLoading, dataset.snapshot, dataset.status, dataset.loadDataset, navigate]);
 
-  // Debounce applied filters behind live filter state
+  // Live filters are applied after a short debounce; clearing a field is applied immediately.
+  const applyFilters = useCallback((filters: SearchFilters) => {
+    setAppliedFilters(filters);
+    if (isAnyFilterActive(filters)) {
+      trackEvent("search_performed", { result_count: undefined });
+    }
+  }, []);
+
+  const isFilterPending = dataset.searchFilters !== appliedFilters;
+
+  useLayoutEffect(() => {
+    if (isFilterPending && isClearingChange(appliedFilters, dataset.searchFilters)) {
+      applyFilters(dataset.searchFilters);
+    }
+  }, [isFilterPending, appliedFilters, dataset.searchFilters, applyFilters]);
+
   useEffect(() => {
-    const t = setTimeout(() => {
-      setAppliedFilters(dataset.searchFilters);
-      if (isAnyFilterActive(dataset.searchFilters)) {
-        trackEvent("search_performed", { result_count: undefined });
-      }
-    }, FILTER_DEBOUNCE_MS);
+    if (!isFilterPending) return;
+    const t = setTimeout(() => applyFilters(dataset.searchFilters), FILTER_DEBOUNCE_MS);
     return () => clearTimeout(t);
-  }, [dataset.searchFilters]);
+  }, [isFilterPending, dataset.searchFilters, applyFilters]);
 
   // Reset page size whenever applied filters change
   useEffect(() => {
@@ -316,7 +327,14 @@ export function HistoryPage(): JSX.Element {
       {/* Quick search input — matches words across all fields, plus >/</= amount conditions (placed before Filters section) */}
       <div className="input-label mb-2">Search</div>
       <div className="search-hero-input mb-4">
-        <SearchIcon size={18} className="search-icon" aria-hidden />
+        {isFilterPending ? (
+          <span className="spinner spinner-sm search-icon search-icon--pending" aria-hidden="true" />
+        ) : (
+          <SearchIcon size={18} className="search-icon" aria-hidden />
+        )}
+        <span className="sr-only" role="status" aria-live="polite">
+          {isFilterPending ? "Updating results…" : ""}
+        </span>
         <input
           className="input"
           value={dataset.searchFilters.comment}
@@ -575,6 +593,7 @@ export function HistoryPage(): JSX.Element {
       {dataset.status === "loading" ? <LoadingBlock label="Loading expenses…" variant="skeleton" /> : null}
 
       {/* Results */}
+      <div className={`history-results${isFilterPending ? " history-results--pending" : ""}`}>
       {dataset.status === "ready" ? (
         isFiltered ? (
           <>
@@ -687,6 +706,7 @@ export function HistoryPage(): JSX.Element {
           </>
         )
       ) : null}
+      </div>
 
       {/* Delete confirmation dialog */}
       {confirmRecord ? (

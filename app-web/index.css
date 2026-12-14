@@ -2018,6 +2018,42 @@ button { cursor: pointer; }
   pointer-events: none;
 }
 
+.search-hero-input .search-icon--pending {
+  /* spinner occupies the 18px icon slot */
+  width: 18px;
+  height: 18px;
+  margin-top: -9px;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search-hero-input .search-icon--pending {
+    animation: none;
+    border-top-color: var(--color-accent-light);
+    opacity: 0.7;
+  }
+}
+
+.history-results {
+  transition: opacity 0.15s;
+}
+
+.history-results--pending {
+  opacity: 0.55;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .search-hero-input .input {
   padding-left: 44px;
   padding-right: 40px;
