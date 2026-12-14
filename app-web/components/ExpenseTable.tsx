@@ -26,6 +26,8 @@ import { ExpenseRecord } from "../types/expense";
 import { COMMENT_PREVIEW_LENGTH, getCustomColumnLabel, groupByDate, hasDetails } from "../utils/expenseTable";
 import { DayTotal } from "../utils/currencyTotals";
 import { FormattedAmount } from "./FormattedAmount";
+import { Highlight } from "./Highlight";
+import { getCommentPreviewWindow } from "../utils/highlight";
 import { LucideProps } from "lucide-react";
 
 interface ExpenseTableProps {
@@ -55,6 +57,8 @@ interface ExpenseTableProps {
   isViewOnly?: boolean;
   /** Per-day USD/dual-currency totals, keyed by date group key. Omitted when totals should not be shown (e.g. filtered views). */
   dayTotals?: Map<string, DayTotal>;
+  /** Quick-search words to highlight in the visible card text (omit when not searching). */
+  highlightTokens?: string[];
 }
 
 type LucideIcon = React.ForwardRefExoticComponent<Omit<LucideProps, "ref"> & React.RefAttributes<SVGSVGElement>>;
@@ -100,13 +104,8 @@ function formatGroupDate(dateStr: string): string {
   return normalized || "Unknown";
 }
 
-function getCommentPreview(record: ExpenseRecord): string {
-  const base = record.Comment;
-  if (!base) return "";
-  const flat = base.replaceAll("\n", " ");
-  return flat.length > COMMENT_PREVIEW_LENGTH
-    ? `${flat.slice(0, COMMENT_PREVIEW_LENGTH)}...`
-    : flat;
+function getCommentPreview(record: ExpenseRecord, tokens?: string[]): string {
+  return getCommentPreviewWindow(record.Comment, tokens ?? [], COMMENT_PREVIEW_LENGTH);
 }
 
 function parseAmountValue(raw: string | undefined): number | null {
@@ -146,14 +145,15 @@ export interface ExpenseCardProps {
   isHighlighted?: boolean;
   isSaved?: boolean;
   isViewOnly?: boolean;
+  highlightTokens?: string[];
 }
 
-export function ExpenseCard({ record, sheetCurrencies, customColumns, isLastRecord, onDeleteRequest, onEditRequest, onRepeatRequest, isHighlighted, isSaved, isViewOnly }: ExpenseCardProps): JSX.Element {
+export function ExpenseCard({ record, sheetCurrencies, customColumns, isLastRecord, onDeleteRequest, onEditRequest, onRepeatRequest, isHighlighted, isSaved, isViewOnly, highlightTokens }: ExpenseCardProps): JSX.Element {
   const [isOpen, setIsOpen] = useState(isHighlighted ?? false);
   const cardRef = useRef<HTMLDivElement>(null);
   const Icon = getCategoryIcon(record.Category);
   const cardHasDetails = hasDetails(record, customColumns) || (isLastRecord && !!onDeleteRequest) || !!onEditRequest || (!!onRepeatRequest && !isViewOnly);
-  const preview = getCommentPreview(record);
+  const preview = getCommentPreview(record, highlightTokens);
 
   useEffect(() => {
     if (isHighlighted) {
@@ -173,16 +173,16 @@ export function ExpenseCard({ record, sheetCurrencies, customColumns, isLastReco
       <div className="expense-card-body">
         <div className="expense-card-top">
           <span className="expense-card-category">
-            {record.Category}
+            <Highlight text={record.Category} tokens={highlightTokens} />
             {record.spentBy ? (
-              <span className="expense-card-who">{record.spentBy}</span>
+              <span className="expense-card-who"><Highlight text={record.spentBy} tokens={highlightTokens} /></span>
             ) : null}
           </span>
           <span className="expense-card-amount">{renderCardAmount(record, sheetCurrencies)}</span>
         </div>
         {!isOpen && preview ? (
           <div className="expense-card-bottom">
-            <span className="expense-card-comment">{preview}</span>
+            <span className="expense-card-comment"><Highlight text={preview} tokens={highlightTokens} /></span>
           </div>
         ) : null}
         {isOpen ? (
@@ -190,13 +190,13 @@ export function ExpenseCard({ record, sheetCurrencies, customColumns, isLastReco
             {record.spentFor.trim() ? (
               <div className="expense-card-expanded-row">
                 <span className="expense-card-expanded-label">Spent For:</span>
-                <span>{record.spentFor}</span>
+                <span><Highlight text={record.spentFor} tokens={highlightTokens} /></span>
               </div>
             ) : null}
             {record.Comment.trim() ? (
               <div className="expense-card-expanded-row">
                 <span className="expense-card-expanded-label">Comment:</span>
-                <span className="expense-comment-text">{record.Comment}</span>
+                <span className="expense-comment-text"><Highlight text={record.Comment} tokens={highlightTokens} /></span>
               </div>
             ) : null}
             {customColumns.map((col) => {
@@ -205,7 +205,7 @@ export function ExpenseCard({ record, sheetCurrencies, customColumns, isLastReco
               return (
                 <div key={col} className="expense-card-expanded-row">
                   <span className="expense-card-expanded-label">{getCustomColumnLabel(col)}:</span>
-                  <span>{val}</span>
+                  <span><Highlight text={val} tokens={highlightTokens} /></span>
                 </div>
               );
             })}
@@ -300,6 +300,7 @@ export function ExpenseTable({
   savedRowNumber,
   isViewOnly,
   dayTotals,
+  highlightTokens,
 }: ExpenseTableProps): JSX.Element {
   const groups = useMemo(() => groupByDate(records), [records]);
 
@@ -362,6 +363,7 @@ export function ExpenseTable({
               isHighlighted={record.rowNumber === highlightedRowNumber}
               isSaved={record.rowNumber === savedRowNumber}
               isViewOnly={isViewOnly}
+              highlightTokens={highlightTokens}
             />
           ))}
         </div>

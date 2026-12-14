@@ -406,6 +406,41 @@ describe("HistoryPage — per-day totals", () => {
   });
 });
 
+describe("HistoryPage — search keyword highlight", () => {
+  const distinctValues = { Category: [], spentBy: [], spentFor: [], customFields: {} };
+  const records = [{ ...makeRecord(1, "2026-06-09", "10"), Category: "Groceries", Comment: "Weekly shopping" }];
+
+  beforeEach(() => {
+    window.HTMLElement.prototype.scrollIntoView = vi.fn();
+  });
+
+  it("highlights the searched word in the results", () => {
+    mockDataset({
+      snapshot: { records, distinctValues, loadedAt: 0, payloadBytes: 0, loadPhase: "full" },
+      searchFilters: { ...emptyFilters, comment: "shop", dateFrom: "", dateTo: "" },
+    });
+    const { container } = renderHistory();
+    expect(Array.from(container.querySelectorAll("mark.search-highlight")).map((m) => m.textContent)).toEqual(["shop"]);
+  });
+
+  it("does not highlight amount conditions or panel-only filters", () => {
+    mockDataset({
+      snapshot: { records, distinctValues, loadedAt: 0, payloadBytes: 0, loadPhase: "full" },
+      searchFilters: { ...emptyFilters, comment: ">5", categories: ["Groceries"], spentBy: "test", dateFrom: "", dateTo: "" },
+    });
+    const { container } = renderHistory();
+    expect(container.querySelector("mark")).toBeNull();
+  });
+
+  it("does not highlight anything on the unfiltered list", () => {
+    mockDataset({
+      snapshot: { records, distinctValues, loadedAt: 0, payloadBytes: 0, loadPhase: "full" },
+    });
+    const { container } = renderHistory();
+    expect(container.querySelector("mark")).toBeNull();
+  });
+});
+
 describe("HistoryPage — Add for this date", () => {
   beforeEach(() => {
     window.HTMLElement.prototype.scrollIntoView = vi.fn();

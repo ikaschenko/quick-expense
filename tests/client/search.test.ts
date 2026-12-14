@@ -1,4 +1,4 @@
-import { filterExpenses } from "../../app-web/utils/search";
+import { filterExpenses, getSearchTextTokens } from "../../app-web/utils/search";
 import { ExpenseRecord, SearchFilters } from "../../app-web/types/expense";
 
 const records: ExpenseRecord[] = [
@@ -44,6 +44,24 @@ function f(overrides: Partial<SearchFilters>): SearchFilters {
     ...overrides,
   };
 }
+
+describe("getSearchTextTokens", () => {
+  it.each([
+    ["Dinner  HOME ", ["dinner", "home"]],
+    ["taxi >100", ["taxi"]],
+    ["=25.99 <50", []],
+    ["a", []],
+    ["", []],
+    ["   ", []],
+    [">", []],
+  ])("returns the highlight words for %j", (query, expected) => {
+    expect(getSearchTextTokens(query)).toEqual(expected);
+  });
+
+  it("keeps a malformed operator as a text word", () => {
+    expect(getSearchTextTokens(">abc")).toEqual([">abc"]);
+  });
+});
 
 describe("expense search", () => {
   it("matches comment substring case-insensitively", () => {

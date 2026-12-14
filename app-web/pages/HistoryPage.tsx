@@ -15,7 +15,7 @@ import { StatusBanner } from "../components/StatusBanner";
 import { useAuth } from "../contexts/AuthContext";
 import { useConfig } from "../contexts/ConfigContext";
 import { useDataset } from "../contexts/DatasetContext";
-import { filterExpenses } from "../utils/search";
+import { filterExpenses, getSearchTextTokens } from "../utils/search";
 import { googleSheetsService } from "../services/googleSheets";
 import { trackEvent } from "../services/analytics";
 import { getDisplayAmountFull, groupByDate } from "../utils/expenseTable";
@@ -167,6 +167,7 @@ export function HistoryPage(): JSX.Element {
         : null,
     [isFiltered, dataset.snapshot, datasetIsComplete, appliedFilters],
   );
+  const highlightTokens = useMemo(() => getSearchTextTokens(appliedFilters.comment), [appliedFilters.comment]);
   const resultsReady = !!outcome && !dataset.isLoadingHistory && !dataset.error;
   const canTrackBudget = resultsReady && outcome.allMatches.length > 0;
 
@@ -666,6 +667,7 @@ export function HistoryPage(): JSX.Element {
                   savedRowNumber={savedRowNumber}
                   isViewOnly={isViewOnly}
                   dayTotals={dayTotals ?? undefined}
+                  highlightTokens={highlightTokens}
                 />
               </>
             ) : dataset.isLoadingHistory ? (
