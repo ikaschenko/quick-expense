@@ -50,6 +50,8 @@ const GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
 const GOOGLE_USERINFO_URL = "https://openidconnect.googleapis.com/v1/userinfo";
 
+export const DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+
 function requireEnv(name) {
   const value = process.env[name];
   if (!value) {
@@ -86,7 +88,7 @@ export function buildGoogleAuthorizationUrl({ state, codeChallenge }) {
     client_id: getGoogleClientId(),
     redirect_uri: requireEnv("GOOGLE_REDIRECT_URI"),
     response_type: "code",
-    scope: "openid email profile https://www.googleapis.com/auth/drive.file",
+    scope: `openid email profile ${DRIVE_FILE_SCOPE}`,
     access_type: "offline",
     prompt: "consent",
     state,

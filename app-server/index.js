@@ -11,6 +11,7 @@ import connectPgSimple from "connect-pg-simple";
 import rateLimit from "express-rate-limit";
 import {
   buildGoogleAuthorizationUrl,
+  DRIVE_FILE_SCOPE,
   exchangeAuthorizationCode,
   fetchGoogleUserInfo,
   getFrontendBaseUrl,
@@ -54,6 +55,7 @@ import {
   MAX_OPTIONAL_CURRENCIES,
   validateColumnName,
   VALID_CURRENCY_CODES,
+  DRIVE_ACCESS_MISSING_MESSAGE,
 } from "./google-sheets.js";
 import {
   checkDatabaseHealth,
@@ -403,6 +405,16 @@ app.get("/api/auth/callback", async (req, res) => {
     });
 
     const userInfo = await fetchGoogleUserInfo(tokenPayload.access_token);
+
+    // Google lets users untick Drive access at consent. Bail out before storing the token so it can't
+    // replace a working one. Guests are exempt: they work on the owner's token.
+    const hasDriveAccess = tokenPayload.scope?.split(" ").includes(DRIVE_FILE_SCOPE);
+    if (!hasDriveAccess && !(await getShareForGuest(userInfo.email))) {
+      logger.warn("auth_callback: Drive access not granted", { event: "drive_scope_not_granted" });
+      res.redirect(`${getFrontendBaseUrl()}/?error=${encodeURIComponent(DRIVE_ACCESS_MISSING_MESSAGE)}`);
+      return;
+    }
+
     const now = Date.now();
 
     const updatedUser = await updateUserRecord(userInfo.email, (current) => ({
@@ -707,7 +719,7 @@ app.post("/api/config", requireAuthenticatedUser, requireOwner, async (req, res)
     });
   } catch (error) {
     logRouteError(req, "config_update_failed", error);
-    const body = { message: (error).message };
+    const body = { message: (error).message, code: error.code };
     if (error.headerDetails) {
       body.headerDetails = error.headerDetails;
     }
@@ -758,7 +770,7 @@ app.post("/api/config/create-spreadsheet", requireAuthenticatedUser, requireOwne
     });
   } catch (error) {
     logRouteError(req, "create_spreadsheet_failed", error);
-    const body = { message: error.message };
+    const body = { message: error.message, code: error.code };
     if (error.templateCopyFailed) {
       body.templateCopyFailed = true;
       body.templateUrl = error.templateUrl;

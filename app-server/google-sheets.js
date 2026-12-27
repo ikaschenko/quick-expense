@@ -13,6 +13,9 @@ const currencyDictionary = JSON.parse(
 export const VALID_CURRENCY_CODES = new Set(currencyDictionary.currencies.map((c) => c.code));
 
 const SHEET_NAME = "Expenses";
+const DRIVE_ACCESS_MISSING_CODE = "DRIVE_ACCESS_MISSING";
+export const DRIVE_ACCESS_MISSING_MESSAGE =
+  "Quick Expense doesn't have Google Drive access. Sign in again and tick the Google Drive checkbox.";
 const TEMPLATE_SPREADSHEET_ID = "1uE3OmvxHg03aETXg0msInAVniWZfoadwdpxf1gR2ENg";
 // Fixed columns that always appear after the currency block, in this exact order.
 const POST_CURRENCY_FIXED = ["USD", "Category", "Spent By", "Spent For", "Comment"];
@@ -180,6 +183,16 @@ async function parseGoogleError(response) {
     }
   } catch {
     // Ignore parse failure.
+  }
+
+  // The user left drive.file unticked on the consent screen: their choice, not a server fault, so no alert.
+  if (response.status === 403 && /insufficient authentication scopes/i.test(message)) {
+    logger.warn("Google request rejected: Drive access not granted", { event: "drive_scope_missing" });
+    return Object.assign(new Error(DRIVE_ACCESS_MISSING_MESSAGE), {
+      status: 403,
+      code: DRIVE_ACCESS_MISSING_CODE,
+      logged: true,
+    });
   }
 
   const error = new Error(message);
@@ -612,6 +625,8 @@ async function fetchTemplateSheets() {
 // Wraps a caught error with a distinct, stage-specific friendly message and the
 // existing "make a copy manually" fallback, after logging the original cause.
 function stageFailure(stage, message, cause) {
+  // Copying the template manually can't help without Drive access.
+  if (cause.code === DRIVE_ACCESS_MISSING_CODE) return cause;
   const { message: errorMessage, stack } = serializeError(cause);
   logger.error(`createSpreadsheet: ${stage} failed`, { event: "create_spreadsheet_stage_failed", stage, error: errorMessage, stack });
   const error = new Error(message);

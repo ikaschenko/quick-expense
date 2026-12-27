@@ -1420,6 +1420,17 @@ describe("createSpreadsheet", () => {
     });
   });
 
+  it("should surface missing Drive access without the manual-copy fallback", async () => {
+    mockFetch
+      .mockResolvedValueOnce(jsonResponse(mockTemplateSheets))
+      .mockResolvedValueOnce(jsonResponse({ error: { message: "Request had insufficient authentication scopes." } }, 403));
+
+    const error = await createSpreadsheet(TOKEN, "Fail").catch((err) => err);
+
+    expect(error).toMatchObject({ code: "DRIVE_ACCESS_MISSING", logged: true });
+    expect(error.templateCopyFailed).toBeUndefined();
+  });
+
   it("throws a friendly 'grant setup access' error when the SA permission grant fails", async () => {
     mockFetch
       .mockResolvedValueOnce(jsonResponse(mockTemplateSheets))          // fetchTemplateSheets

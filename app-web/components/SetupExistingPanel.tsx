@@ -14,7 +14,7 @@ interface SetupExistingPanelProps {
 }
 
 export function SetupExistingPanel({ setup, onBack }: SetupExistingPanelProps): JSX.Element {
-  const { error, success, setupReport, headerDetails, candidateSpreadsheetId, busy, isSaving, isPicking, showMappingEditor } = setup;
+  const { error, needsDriveAccess, success, setupReport, headerDetails, candidateSpreadsheetId, busy, isSaving, isPicking, showMappingEditor } = setup;
 
   return (
     <>
@@ -52,6 +52,7 @@ export function SetupExistingPanel({ setup, onBack }: SetupExistingPanelProps): 
       {busy ? <LoadingBlock label={isSaving ? "Checking compatibility…" : "Opening file picker…"} /> : null}
 
       {error ? <StatusBanner variant="error" message={error} /> : null}
+      {needsDriveAccess ? <a className="btn btn-primary" href="/api/auth/login">Grant access</a> : null}
 
       {headerDetails ? (
         <HeaderMismatchTable

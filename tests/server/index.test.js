@@ -380,8 +380,33 @@ describe("GET /api/auth/callback", () => {
   beforeEach(() => {
     mocks.session.oauthState = "valid-state";
     mocks.session.codeVerifier = "verifier";
-    mocks.google.exchangeAuthorizationCode.mockResolvedValue({ access_token: "token", expires_in: 3600 });
+    mocks.google.exchangeAuthorizationCode.mockResolvedValue({
+      access_token: "token",
+      expires_in: 3600,
+      scope: "openid https://www.googleapis.com/auth/drive.file",
+    });
     mocks.google.fetchGoogleUserInfo.mockResolvedValue({ email: OWNER.email });
+  });
+
+  it("should store no token and start no session when an owner leaves Drive access unticked", async () => {
+    mocks.google.exchangeAuthorizationCode.mockResolvedValue({ access_token: "token", scope: "openid email" });
+
+    const response = await fetch(`${baseUrl}/api/auth/callback?code=code&state=valid-state`, { redirect: "manual" });
+
+    expect(new URL(response.headers.get("location")).searchParams.get("error")).toContain("Google Drive");
+    expect(mocks.store.updateUserRecord).not.toHaveBeenCalled();
+    expect(mocks.session.userEmail).toBeUndefined();
+  });
+
+  it("should sign in a guest without Drive access", async () => {
+    mocks.google.exchangeAuthorizationCode.mockResolvedValue({ access_token: "token", scope: "openid email" });
+    mocks.google.fetchGoogleUserInfo.mockResolvedValue({ email: GUEST.email });
+    mocks.sharing.getShareForGuest.mockResolvedValue({ ownerEmail: OWNER.email, accessLevel: "edit" });
+    mocks.store.updateUserRecord.mockResolvedValue({ ...GUEST });
+
+    const response = await fetch(`${baseUrl}/api/auth/callback?code=code&state=valid-state`, { redirect: "manual" });
+
+    expect(response.headers.get("location")).toBe("http://localhost:5173/home");
   });
 
   it.each([true, false])("stores login metadata and triggers signup delivery only for new accounts (isNewUser=%s)", async (isNewUser) => {

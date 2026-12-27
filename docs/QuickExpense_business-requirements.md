@@ -68,9 +68,11 @@ Technical background for the Security aspect of this application:
 
 The application must request the minimal required Google OAuth scopes:
 
-* [https://www.googleapis.com/auth/spreadsheets](https://www.googleapis.com/auth/spreadsheets) (read/write access to spreadsheets)  
+* [https://www.googleapis.com/auth/drive.file](https://www.googleapis.com/auth/drive.file) (access only to files the app creates or the user picks)  
 No broader Google Drive scopes should be requested.  
 Principle of least privilege must be applied.
+
+Google lets the user leave this permission unticked at sign-in. In that case a user who is not a shared-setup guest is not signed in and is told to tick it. An already signed-in user without it sees a "Grant access" link on Setup.
 
 ## 2.2 Configuration (Setup)
 

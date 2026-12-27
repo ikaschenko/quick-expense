@@ -100,6 +100,17 @@ describe("useSpreadsheetSetup", () => {
     expect(result.current.isCreating).toBe(false);
   });
 
+  it("should flag missing Drive access and clear the flag on reset", async () => {
+    vi.mocked(googleSheetsService.createSpreadsheet).mockRejectedValue(
+      Object.assign(new AppError("validation", "no access"), { code: "DRIVE_ACCESS_MISSING" }),
+    );
+    const { result } = renderHook(() => useSpreadsheetSetup());
+    await act(async () => result.current.onCreateSpreadsheet());
+    expect(result.current.needsDriveAccess).toBe(true);
+    act(() => result.current.resetBanners());
+    expect(result.current.needsDriveAccess).toBe(false);
+  });
+
   it("preserves template-copy recovery without putting the template URL into analytics", async () => {
     const error = Object.assign(new AppError("network", "copy failed"), { templateCopyFailed: true, templateUrl: "https://private-template" });
     vi.mocked(googleSheetsService.createSpreadsheet).mockRejectedValue(error);

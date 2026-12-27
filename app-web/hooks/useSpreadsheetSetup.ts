@@ -8,6 +8,7 @@ import { parseSpreadsheetUrl } from "../utils/spreadsheet";
 
 export interface SpreadsheetSetup {
   error: string | null;
+  needsDriveAccess: boolean;
   success: string | null;
   setupReport: SetupReport | null;
   headerDetails: HeaderDetails | null;
@@ -34,7 +35,9 @@ export function useSpreadsheetSetup(): SpreadsheetSetup {
   const { saveConfig } = useConfig();
   const [spreadsheetUrl, setSpreadsheetUrl] = useState("");
   const [candidateSpreadsheetId, setCandidateSpreadsheetId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [failure, setError] = useState<AppError | Error | null>(null);
+  const error = failure?.message ?? null;
+  const needsDriveAccess = (failure as AppError | null)?.code === "DRIVE_ACCESS_MISSING";
   const [success, setSuccess] = useState<string | null>(null);
   const [setupReport, setSetupReport] = useState<SetupReport | null>(null);
   const [headerDetails, setHeaderDetails] = useState<HeaderDetails | null>(null);
@@ -73,7 +76,7 @@ export function useSpreadsheetSetup(): SpreadsheetSetup {
       trackEvent("setup_completed", { method: "existing_sheet" });
     } catch (saveError) {
       trackEvent("setup_failed", { method: "existing_sheet", stage: "connect", error_kind: saveError instanceof AppError ? saveError.kind : "unexpected" });
-      setError((saveError as Error).message);
+      setError(saveError as Error);
       if (saveError instanceof AppError && saveError.headerDetails) {
         setHeaderDetails(saveError.headerDetails);
       }
@@ -96,7 +99,7 @@ export function useSpreadsheetSetup(): SpreadsheetSetup {
       await saveSpreadsheet(result.spreadsheetUrl);
     } catch (pickError) {
       trackEvent("setup_failed", { method: "existing_sheet", stage: "picker", error_kind: pickError instanceof AppError ? pickError.kind : "unexpected" });
-      setError((pickError as Error).message);
+      setError(pickError as Error);
     } finally {
       setIsPicking(false);
     }
@@ -120,7 +123,7 @@ export function useSpreadsheetSetup(): SpreadsheetSetup {
     } catch (createError) {
       trackEvent("setup_failed", { method: "new_sheet", stage: "create", error_kind: createError instanceof AppError ? createError.kind : "unexpected" });
       const err = createError as AppError;
-      setError(err.message);
+      setError(err);
       if (err.templateCopyFailed && err.templateUrl) {
         setTemplateCopyUrl(err.templateUrl);
       }
@@ -131,6 +134,7 @@ export function useSpreadsheetSetup(): SpreadsheetSetup {
 
   return {
     error,
+    needsDriveAccess,
     success,
     setupReport,
     headerDetails,

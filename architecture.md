@@ -271,6 +271,8 @@ Browser                          Express Backend               Google
 - `email` — retrieve user email
 - `https://www.googleapis.com/auth/drive.file` — create files in Drive and access any file the user selects via the Google Picker
 
+Google's consent screen lets the user leave `drive.file` unticked. The OAuth callback checks the granted `scope`: without it, a non-guest gets no session, no token is stored, and the login page explains what to tick. Guests are exempt (they use the owner's token). For existing sessions, Google's "insufficient authentication scopes" 403 becomes the `DRIVE_ACCESS_MISSING` error code (warning, no alert), and Setup shows a "Grant access" link.
+
 ### 5.4 Session Lifecycle
 
 - `GET /api/auth/session` — front-end polls this on startup to check if a valid session exists.

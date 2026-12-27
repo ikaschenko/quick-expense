@@ -12,7 +12,7 @@ interface SetupFreshPanelProps {
 }
 
 export function SetupFreshPanel({ setup, onBack }: SetupFreshPanelProps): JSX.Element {
-  const { error, success, setupReport, templateCopyUrl, newSheetName, setNewSheetName, isCreating } = setup;
+  const { error, needsDriveAccess, success, setupReport, templateCopyUrl, newSheetName, setNewSheetName, isCreating } = setup;
 
   return (
     <>
@@ -21,6 +21,7 @@ export function SetupFreshPanel({ setup, onBack }: SetupFreshPanelProps): JSX.El
       </button>
 
       {error ? <StatusBanner variant="error" message={error} /> : null}
+      {needsDriveAccess ? <a className="btn btn-primary" href="/api/auth/login">Grant access</a> : null}
       {templateCopyUrl ? (
         <p className="text-sm muted" style={{ marginTop: "var(--space-2)" }}>
           To proceed, <a href={templateCopyUrl} target="_blank" rel="noopener noreferrer">open the template in Google Sheets and make a copy</a> into your Drive, then use "Connect a spreadsheet" to link it.
