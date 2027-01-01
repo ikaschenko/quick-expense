@@ -245,7 +245,19 @@ describe("HomePage — saved banner", () => {
   });
 });
 
+// For tests whose fixtures assume a mid-year "today" — the real clock breaks them around New Year.
+function pinClockToMidYear() {
+  beforeEach(() => {
+    vi.setSystemTime(new Date(2026, 5, 15, 12)); // 2026-06-15
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+}
+
 describe("HomePage — widget info tooltips", () => {
+  pinClockToMidYear();
+
   it("renders an info icon for each of the 4 dashboard widgets", () => {
     mockDataset({});
     renderHome();
@@ -498,6 +510,8 @@ describe("HomePage — Month details expand", () => {
 });
 
 describe("HomePage — Year details expand", () => {
+  pinClockToMidYear();
+
   beforeEach(() => {
     localStorage.clear();
   });
@@ -849,14 +863,11 @@ describe("HomePage — stale cached metrics", () => {
     });
   }
 
+  pinClockToMidYear();
+
   beforeEach(() => {
     localStorage.clear();
     vi.mocked(googleSheetsService.getSheetModifiedTime).mockClear();
-    vi.setSystemTime(new Date(2026, 5, 15, 12)); // 2026-06-15
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
   });
 
   it("renders a previous-day cache instantly, blanks TODAY and refreshes without a Drive check", async () => {
