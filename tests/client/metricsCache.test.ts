@@ -4,7 +4,7 @@ const TODAY = "2026-06-24";
 
 function makeEntry(overrides: Partial<MetricsCacheEntry> = {}): MetricsCacheEntry {
   return {
-    schemaVersion: 9,
+    schemaVersion: 10,
     cacheDate: TODAY,
     spreadsheetId: "sheet-abc123",
     sheetLastModifiedTime: "2026-06-24T10:00:00.000Z",
@@ -64,6 +64,11 @@ describe("metricsCache.save / load", () => {
 
   it("returns null for a schemaVersion 7 entry written under the delete-at-midnight contract", () => {
     localStorage.setItem(CACHE_KEY, JSON.stringify({ ...makeEntry(), schemaVersion: 7 }));
+    expect(metricsCache.load(EMAIL, SPREADSHEET_ID)).toBeNull();
+  });
+
+  it("returns null for a schemaVersion 9 entry holding a forecast computed with the old rules", () => {
+    localStorage.setItem(CACHE_KEY, JSON.stringify({ ...makeEntry(), schemaVersion: 9 }));
     expect(metricsCache.load(EMAIL, SPREADSHEET_ID)).toBeNull();
   });
 

@@ -9,7 +9,7 @@ const TODAY_HELP_TEXT = "Total amount of expenses for today.";
 const MTD_HELP_TEXT =
   "Total amount of expenses for the ongoing month, compared to the same date range for the previous month (shown only when comparable prior-month data exists).";
 const YTD_HELP_TEXT =
-  "Total amount of expenses for the ongoing year, compared to the same date range for the previous year (if enough data). The forecast projects your full-year total from your recent daily spending rate. Use the arrows to review a past year — it then shows that year's full total, and the forecast does not apply.";
+  "Total amount of expenses for the ongoing year, compared to the same date range for the previous year (if enough data). The forecast adds your average daily spending for the remaining days to what you've spent so far this year. The average uses this year's expenses, or the last 90 days early in the year. Use the arrows to review a past year — it then shows that year's full total, and the forecast does not apply.";
 const ROLLING_12M_HELP_TEXT =
   "Total amount of expenses over the trailing 12 months (up to yesterday), compared to the preceding 12-month period (shown when that data exists).";
 

@@ -1,3 +1,4 @@
+import { FORECAST_BASELINE_DAYS, FORECAST_MIN_HISTORY_DAYS, FORECAST_MIN_SPEND_DAYS } from "../constants/expenses";
 import { detectDateFormat } from "./date";
 import { computeDualCurrency, parseUsd, DualCurrency } from "./currencyTotals";
 import { ExpenseRecord } from "../types/expense";
@@ -42,6 +43,19 @@ export interface MonthRange {
 
 function formatIsoDate(year: number, month: number, day: number): string {
   return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+function toLocalIso(date: Date): string {
+  return formatIsoDate(date.getFullYear(), date.getMonth() + 1, date.getDate());
+}
+
+/** Calendar days from `start` to `end` (ISO dates); rounding absorbs DST shifts. */
+function daysBetween(start: string, end: string): number {
+  const toLocalTime = (iso: string) => {
+    const [year, month, day] = iso.split("-").map(Number);
+    return new Date(year, month - 1, day).getTime();
+  };
+  return Math.round((toLocalTime(end) - toLocalTime(start)) / (24 * 60 * 60 * 1000));
 }
 
 /** Returns the inclusive range for a calendar month identified by YYYY-MM. */
@@ -175,18 +189,16 @@ export interface YtdForecast {
 }
 
 /**
- * Full-year USD spend forecast for the YTD card. Projects the daily run-rate of a
- * recent baseline window through Dec 31 of the current year.
+ * Full-year USD spend forecast for the YTD card:
+ * actual spend (Jan 1 → today) + daily rate × days remaining after today (through Dec 31).
  *
- * Baseline window resolution (first matching rule wins):
- *  - Late-starter: if the earliest YTD record is after Jan 1, start there (takes
- *    precedence over early-Jan smoothing).
- *  - Early-Jan smoothing: if today is before Jan 15, use a trailing 15-day window
- *    (may cross into the prior year) instead of the too-short Jan 1 → yesterday window.
- *  - Default: Jan 1 → yesterday.
+ * The daily rate is the spend in the baseline window divided by its calendar days.
+ * The window ends yesterday and starts at the earlier of Jan 1 and
+ * (today − FORECAST_BASELINE_DAYS), but never before the first recorded expense.
  *
- * Returns `amountUsd: null` ("not enough data") when the baseline window contains
- * fewer than 3 distinct calendar days with at least one recorded expense.
+ * Returns `amountUsd: null` ("not enough data") when the window spans fewer than
+ * FORECAST_MIN_HISTORY_DAYS days or has fewer than FORECAST_MIN_SPEND_DAYS distinct
+ * days with expenses.
  *
  * `deviation` compares the forecast to the prior full calendar year's actual USD
  * total (null when the forecast itself is null, or when the prior year has no data).
@@ -198,49 +210,29 @@ export function getYtdForecast(
 ): YtdForecast {
   const [year, month, day] = todayStr.split("-").map(Number);
   const yearStart = `${year}-01-01`;
+  const unavailable: YtdForecast = { amountUsd: null, deviation: null };
 
-  const fmt = (d: Date) =>
-    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const yesterday = toLocalIso(new Date(year, month - 1, day - 1));
+  const lookbackStart = toLocalIso(new Date(year, month - 1, day - FORECAST_BASELINE_DAYS));
+  const defaultStart = lookbackStart < yearStart ? lookbackStart : yearStart;
 
-  const windowEndDate = new Date(year, month - 1, day - 1); // yesterday
-  const windowEnd = fmt(windowEndDate);
+  const firstDate = records.reduce<string | null>((first, r) => {
+    const iso = toIso(r.Date);
+    return iso !== null && iso <= yesterday && (first === null || iso < first) ? iso : first;
+  }, null);
+  if (firstDate === null) return unavailable;
 
-  const yearToDateIsoDates = filterPeriod(records, yearStart, todayStr, toIso)
-    .map((r) => toIso(r.Date))
-    .filter((iso): iso is string => iso !== null);
-  const earliestIso = yearToDateIsoDates.length > 0
-    ? yearToDateIsoDates.reduce((min, iso) => (iso < min ? iso : min))
-    : null;
+  const baselineStart = firstDate > defaultStart ? firstDate : defaultStart;
+  const baselineDays = daysBetween(baselineStart, yesterday) + 1;
+  if (baselineDays < FORECAST_MIN_HISTORY_DAYS) return unavailable;
 
-  let baselineStart: string;
-  let baselineStartDate: Date;
-  if (earliestIso !== null && earliestIso > yearStart) {
-    // Late-starter override — takes precedence over early-Jan smoothing.
-    baselineStart = earliestIso;
-    const [sy, sm, sd] = earliestIso.split("-").map(Number);
-    baselineStartDate = new Date(sy, sm - 1, sd);
-  } else if (month === 1 && day < 15) {
-    // Early-January smoothing — extend to a trailing 15-day window.
-    baselineStartDate = new Date(year, month - 1, day - 15);
-    baselineStart = fmt(baselineStartDate);
-  } else {
-    baselineStart = yearStart;
-    baselineStartDate = new Date(year, 0, 1);
-  }
+  const baselineRecords = filterPeriod(records, baselineStart, yesterday, toIso);
+  const spendDays = new Set(baselineRecords.map((r) => toIso(r.Date))).size;
+  if (spendDays < FORECAST_MIN_SPEND_DAYS) return unavailable;
 
-  const baselineRecords = filterPeriod(records, baselineStart, windowEnd, toIso);
-  const distinctDays = new Set(
-    baselineRecords.map((r) => toIso(r.Date)).filter((iso): iso is string => iso !== null),
-  ).size;
-  if (distinctDays < 3) return { amountUsd: null, deviation: null };
-
-  const msPerDay = 24 * 60 * 60 * 1000;
-  const daysInBaselineWindow = Math.round((windowEndDate.getTime() - baselineStartDate.getTime()) / msPerDay) + 1;
-  const yearEndDate = new Date(year, 11, 31);
-  const totalDaysInProjectionPeriod = Math.round((yearEndDate.getTime() - baselineStartDate.getTime()) / msPerDay) + 1;
-
-  const baselineTotalUsd = sumUsd(baselineRecords);
-  const amountUsd = (baselineTotalUsd * totalDaysInProjectionPeriod) / daysInBaselineWindow;
+  const dailyRate = sumUsd(baselineRecords) / baselineDays;
+  const actualUsd = sumUsd(filterPeriod(records, yearStart, todayStr, toIso));
+  const amountUsd = actualUsd + dailyRate * daysBetween(todayStr, `${year}-12-31`);
 
   const priorYear = year - 1;
   const priorYearRecords = filterPeriod(records, `${priorYear}-01-01`, `${priorYear}-12-31`, toIso);
@@ -257,17 +249,14 @@ export function getRolling12mStats(
 ): PeriodStats {
   const [year, month, day] = todayStr.split("-").map(Number);
 
-  const fmt = (d: Date) =>
-    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-
   // windowEnd = yesterday; new Date handles Jan 1 → Dec 31 rollover via day − 1 = 0
-  const windowEnd = fmt(new Date(year, month - 1, day - 1));
+  const windowEnd = toLocalIso(new Date(year, month - 1, day - 1));
   // windowStart = same calendar date one year back
-  const windowStart = fmt(new Date(year - 1, month - 1, day));
+  const windowStart = toLocalIso(new Date(year - 1, month - 1, day));
   // priorEnd = one day before windowStart
-  const priorEnd = fmt(new Date(year - 1, month - 1, day - 1));
+  const priorEnd = toLocalIso(new Date(year - 1, month - 1, day - 1));
   // priorStart = same calendar date two years back
-  const priorStart = fmt(new Date(year - 2, month - 1, day));
+  const priorStart = toLocalIso(new Date(year - 2, month - 1, day));
 
   const current = filterPeriod(records, windowStart, windowEnd, toIso);
   const usdTotal = sumUsd(current);
