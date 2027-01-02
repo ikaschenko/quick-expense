@@ -295,7 +295,7 @@ describe("HomePage — widget info tooltips", () => {
     await user.click(screen.getByRole("button", { name: "Show info about YEARLY VIEW" }));
     expect(
       screen.getByText(
-        "Total amount of expenses for the ongoing year, compared to the same date range for the previous year (if enough data). The forecast projects your full-year total from your recent daily spending rate. Use the arrows to review a past year — it then shows that year's full total, and the forecast does not apply.",
+        "Total amount of expenses for the ongoing year, compared to the same date range for the previous year (if enough data). The forecast adds your average daily spending for the remaining days to what you've spent so far this year. The average uses this year's expenses, or the last 90 days early in the year. Use the arrows to review a past year — it then shows that year's full total, and the forecast does not apply.",
       ),
     ).toBeTruthy();
 

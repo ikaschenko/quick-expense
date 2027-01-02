@@ -413,8 +413,17 @@ Dashboard data is loaded via the same mechanism as History (shared in-memory dat
   - **Year-over-year deviation:** same logic as MTD, compared against the corresponding range of the preceding year
 - **Right column — "Full year FORECAST"**:
   - Shown only for the current year. For a past year the column shows the muted line *"Not applicable for past years"*.
-  - Projected full-year USD total, based on the recent daily spending rate
-  - Shows *"Not enough data"* instead of an amount when the forecast cannot be computed (insufficient recent baseline data)
+  - Projected full-year USD total: **actual spend (Jan 1 – today) + daily rate × days remaining after today (through Dec 31)**, where the daily rate is the spend in the baseline window divided by the calendar days in that window:
+
+    | Item | Rule |
+    |---|---|
+    | Baseline end | Yesterday |
+    | Default start | The **earlier** of Jan 1 and (today − 90 days): the last 90 days while fewer than 90 days of the year have completed, otherwise Jan 1 |
+    | Short history | The start is never before the first recorded expense |
+    | Minimum data | The baseline spans at least **15 calendar days** and has at least **3 distinct days with expenses** |
+
+  - Expenses dated today count in the actual spend, not in the daily rate; future-dated expenses are ignored
+  - Shows *"Not enough data"* instead of an amount when the minimum data rule is not met
   - **Year-over-year deviation:** compares the forecast to last year's actual full-year total; shown as muted *"No data"* when the prior year has no recorded expenses at all
 - **Category monthly trend (Year details):** tapping a category row in the Year details table (or activating its keyboard-accessible button) expands a bar chart of that category's USD spend per month (Jan–Dec) for the displayed year; tapping the row again collapses it.
   - One category is expanded at a time; the trend collapses when the displayed year, the Group toggle or the Top 5 / All filter changes.
@@ -463,7 +472,7 @@ Each of the 4 dashboard metric cards (TODAY, MTD, YEARLY VIEW, ROLLING 12M) show
 Tooltip copy per widget:
 - **TODAY:** "Total amount of expenses for today."
 - **MTD:** "Total amount of expenses for the ongoing month, compared to the same date range for the previous month (shown only when comparable prior-month data exists)."
-- **YEARLY VIEW:** "Total amount of expenses for the ongoing year, compared to the same date range for the previous year (if enough data). The forecast projects your full-year total from your recent daily spending rate." (This also covers the YTD forecast line — there is no separate help icon for it.)
+- **YEARLY VIEW:** "Total amount of expenses for the ongoing year, compared to the same date range for the previous year (if enough data). The forecast adds your average daily spending for the remaining days to what you've spent so far this year. The average uses this year's expenses, or the last 90 days early in the year." (This also covers the YTD forecast line — there is no separate help icon for it.)
 - **ROLLING 12M:** "Total amount of expenses over the trailing 12 months (up to yesterday), compared to the preceding 12-month period (shown when that data exists)."
 
 ### 2.7.9 Month details drill-down (issue #89)

@@ -43,5 +43,9 @@ export const MAX_DATASET_BYTES = 10 * 1024 * 1024;
 
 export const BUDGET_WEEKLY_THRESHOLD_DAYS = 90;
 export const BUDGET_MIN_SPEND_DAYS = 3;
+
+export const FORECAST_BASELINE_DAYS = 90;
+export const FORECAST_MIN_HISTORY_DAYS = 15;
+export const FORECAST_MIN_SPEND_DAYS = 3;
 export const BUDGET_RECENT_PACE_DAYS = 7;
 export const BUDGET_MAX_PROJECTION_DAYS = 730;

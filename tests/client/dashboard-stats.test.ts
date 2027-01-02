@@ -303,132 +303,67 @@ describe("getYearStats", () => {
 // ─── getYtdForecast ───────────────────────────────────────────────────────────
 
 describe("getYtdForecast", () => {
-  it("projects a common-year baseline through Dec 31 (2026)", () => {
-    // Default window: Jan 1 → Jun 8 (159 days), total Jan 1 → Dec 31 = 365 days.
-    const records = [
-      makeRecord("2026-01-01", "100"),
-      makeRecord("2026-01-02", "100"),
-      makeRecord("2026-01-03", "100"),
-    ];
-    const forecast = getYtdForecast(records, "2026-06-09", iso);
-    expect(forecast.amountUsd).toBeCloseTo((300 * 365) / 159);
+  /** One record per date in the inclusive range. */
+  function daily(from: string, to: string, usd: string): ExpenseRecord[] {
+    const records: ExpenseRecord[] = [];
+    for (const date = new Date(`${from}T00:00:00Z`); date.toISOString().slice(0, 10) <= to; date.setUTCDate(date.getUTCDate() + 1)) {
+      records.push(makeRecord(date.toISOString().slice(0, 10), usd));
+    }
+    return records;
+  }
+
+  const year2026 = daily("2026-01-01", "2026-12-31", "100");
+
+  it.each([
+    ["the last day of a steady year", "2026-12-31", daily("2026-01-01", "2026-12-30", "100"), 36400],
+    ["Jan 1, using the last 90 days", "2027-01-01", year2026, 36400],
+    ["today's expense added to actual only", "2027-01-01", [...year2026, makeRecord("2027-01-01", "5000")], 41400],
+    ["no expense on Jan 1", "2027-01-02", [...year2026, makeRecord("2027-01-02", "100")], 35996.67],
+    [
+      "early January with a large purchase",
+      "2027-01-05",
+      [...year2026, makeRecord("2027-01-02", "2000"), makeRecord("2027-01-03", "100"), makeRecord("2027-01-04", "100")],
+      45400,
+    ],
+    [
+      "the day before the window switch",
+      "2027-03-31",
+      [...daily("2026-01-01", "2026-12-31", "200"), ...daily("2027-01-01", "2027-03-30", "100")],
+      36705.56,
+    ],
+    [
+      "the window switch at 90 completed days",
+      "2027-04-01",
+      [...daily("2026-01-01", "2026-12-31", "200"), ...daily("2027-01-01", "2027-03-31", "100")],
+      36400,
+    ],
+    ["the minimum 15-day span and 3 spend days", "2027-06-16", daily("2027-06-01", "2027-06-03", "100"), 4260],
+    ["history shorter than 90 days", "2027-01-01", daily("2026-12-01", "2026-12-31", "100"), 36400],
+    ["logging started mid-year", "2027-07-10", daily("2027-05-01", "2027-07-09", "100"), 24400],
+    ["a leap year", "2028-01-01", daily("2027-01-01", "2027-12-31", "100"), 36500],
+    ["a future-dated expense", "2027-01-01", [...year2026, makeRecord("2027-03-01", "999")], 36400],
+  ])("should forecast the full year for %s", (_case, today, records, expected) => {
+    expect(getYtdForecast(records, today, iso).amountUsd).toBeCloseTo(expected, 2);
   });
 
-  it("accounts for the leap day when projecting a leap-year baseline (2024)", () => {
-    // Default window: Jan 1 → Jun 8 (160 days, includes Feb 29), total = 366 days.
-    const records = [
-      makeRecord("2024-01-01", "100"),
-      makeRecord("2024-01-02", "100"),
-      makeRecord("2024-01-03", "100"),
-    ];
-    const forecast = getYtdForecast(records, "2024-06-09", iso);
-    expect(forecast.amountUsd).toBeCloseTo(686.25);
+  it.each([
+    ["the records are empty", "2027-06-16", []],
+    ["the history spans only 14 days", "2027-06-16", daily("2027-06-02", "2027-06-04", "100")],
+    ["there are only 2 spend days", "2027-06-16", daily("2027-05-01", "2027-05-02", "100")],
+    [
+      "several records fall on only 2 days",
+      "2027-06-16",
+      [...daily("2027-05-01", "2027-05-02", "100"), ...daily("2027-05-01", "2027-05-02", "50")],
+    ],
+    ["the baseline window has no expenses", "2027-01-01", daily("2026-01-01", "2026-06-30", "100")],
+  ])("should report not enough data when %s", (_case, today, records) => {
+    expect(getYtdForecast(records, today, iso)).toEqual({ amountUsd: null, deviation: null });
   });
 
-  it("applies early-January smoothing (trailing 15-day window crossing into prior year)", () => {
-    // today = 2026-01-10 (before Jan 15) with no records yet in 2026 → smoothing kicks in.
-    // Baseline: 2025-12-26 → 2026-01-09 (15 days). Projection: 2025-12-26 → 2026-12-31 (371 days).
-    const records = [
-      makeRecord("2025-12-26", "50"),
-      makeRecord("2025-12-27", "50"),
-      makeRecord("2025-12-28", "50"),
-    ];
-    const forecast = getYtdForecast(records, "2026-01-10", iso);
-    expect(forecast.amountUsd).toBeCloseTo(3710);
-  });
-
-  it("applies the late-starter override when the first YTD expense is after Jan 1", () => {
-    // Baseline starts at the earliest 2026 record (Mar 1), not Jan 1.
-    // Baseline: Mar 1 → Jun 8 (100 days). Projection: Mar 1 → Dec 31 (306 days).
-    const records = [
-      makeRecord("2026-03-01", "100"),
-      makeRecord("2026-03-02", "100"),
-      makeRecord("2026-03-03", "100"),
-    ];
-    const forecast = getYtdForecast(records, "2026-06-09", iso);
-    expect(forecast.amountUsd).toBeCloseTo(918);
-  });
-
-  it("prefers the late-starter override over early-January smoothing when both apply", () => {
-    // today = 2026-01-10 (before Jan 15, would smooth) but earliest record is Jan 5 (late-starter).
-    // Baseline: Jan 5 → Jan 9 (5 days). Projection: Jan 5 → Dec 31 (361 days).
-    const records = [
-      makeRecord("2026-01-05", "100"),
-      makeRecord("2026-01-06", "100"),
-      makeRecord("2026-01-07", "100"),
-    ];
-    const forecast = getYtdForecast(records, "2026-01-10", iso);
-    expect(forecast.amountUsd).toBeCloseTo(21660);
-  });
-
-  it("returns null (not enough data) with only 2 distinct baseline days", () => {
-    const records = [makeRecord("2026-01-01", "100"), makeRecord("2026-01-02", "100")];
-    const forecast = getYtdForecast(records, "2026-06-09", iso);
-    expect(forecast.amountUsd).toBeNull();
-  });
-
-  it("returns null (not enough data) with an empty records array", () => {
-    const forecast = getYtdForecast([], "2026-06-09", iso);
-    expect(forecast.amountUsd).toBeNull();
-  });
-
-  it("counts multiple records on the same day as a single distinct day", () => {
-    // 5 records but only 2 distinct calendar days → still not enough data.
-    const records = [
-      makeRecord("2026-01-01", "100"),
-      makeRecord("2026-01-01", "50"),
-      makeRecord("2026-01-01", "25"),
-      makeRecord("2026-01-02", "100"),
-      makeRecord("2026-01-02", "100"),
-    ];
-    const forecast = getYtdForecast(records, "2026-06-09", iso);
-    expect(forecast.amountUsd).toBeNull();
-  });
-
-  it("sums all records within a distinct day, not just one per day", () => {
-    // 3 distinct days, but day 1 has 2 records → baseline total is 400, not 300.
-    const records = [
-      makeRecord("2026-01-01", "100"),
-      makeRecord("2026-01-01", "100"),
-      makeRecord("2026-01-02", "100"),
-      makeRecord("2026-01-03", "100"),
-    ];
-    const forecast = getYtdForecast(records, "2026-06-09", iso);
-    expect(forecast.amountUsd).toBeCloseTo((400 * 365) / 159);
-  });
-
-  it("ignores records with unparseable dates when resolving the baseline", () => {
-    const records = [
-      makeRecord("2026-01-01", "100"),
-      makeRecord("2026-01-02", "100"),
-      makeRecord("2026-01-03", "100"),
-      makeRecord("not-a-date", "9999"),
-    ];
+  it("should ignore records with unparseable dates", () => {
     const badIso: IsoNormalizer = (s) => (s === "not-a-date" ? null : s);
-    const forecast = getYtdForecast(records, "2026-06-09", badIso);
-    expect(forecast.amountUsd).toBeCloseTo((300 * 365) / 159);
-  });
-
-  it("returns a forecast once a 3rd distinct baseline day is added", () => {
-    const records = [
-      makeRecord("2026-01-01", "100"),
-      makeRecord("2026-01-02", "100"),
-      makeRecord("2026-01-03", "100"),
-    ];
-    const forecast = getYtdForecast(records, "2026-06-09", iso);
-    expect(forecast.amountUsd).not.toBeNull();
-  });
-
-  it("uses the default Jan 1 window (no smoothing) on the Jan 15 boundary", () => {
-    // today = 2026-01-15 (not before Jan 15) → default window Jan 1 → Jan 14 (14 days),
-    // not the smoothed 15-day trailing window.
-    const records = [
-      makeRecord("2026-01-01", "100"),
-      makeRecord("2026-01-02", "100"),
-      makeRecord("2026-01-03", "100"),
-    ];
-    const forecast = getYtdForecast(records, "2026-01-15", iso);
-    expect(forecast.amountUsd).toBeCloseTo((300 * 365) / 14);
+    const forecast = getYtdForecast([...year2026, makeRecord("not-a-date", "9999")], "2027-01-01", badIso);
+    expect(forecast.amountUsd).toBeCloseTo(36400, 2);
   });
 });
 
